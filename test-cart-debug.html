@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cart Debug Tool - Yoraa</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #333;
+      border-bottom: 3px solid #4CAF50;
+      padding-bottom: 10px;
+    }
+    h2 {
+      color: #555;
+      margin-top: 0;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin: 5px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    button.danger {
+      background: #f44336;
+    }
+    button.danger:hover {
+      background: #da190b;
+    }
+    button.info {
+      background: #2196F3;
+    }
+    button.info:hover {
+      background: #0b7dda;
+    }
+    .status {
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+    }
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+    pre {
+      background: #f4f4f4;
+      padding: 15px;
+      border-radius: 4px;
+      overflow-x: auto;
+      border-left: 4px solid #4CAF50;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 15px;
+      margin: 15px 0;
+    }
+    .card {
+      background: #f9f9f9;
+      padding: 15px;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+    }
+    .card h3 {
+      margin-top: 0;
+      color: #4CAF50;
+    }
+    input {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin: 5px;
+      width: calc(100% - 20px);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: bold;
+      margin: 2px;
+    }
+    .badge.success {
+      background: #28a745;
+      color: white;
+    }
+    .badge.error {
+      background: #dc3545;
+      color: white;
+    }
+    .badge.warning {
+      background: #ffc107;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+  <h1>🛒 Cart Debug Tool - Yoraa</h1>
+  
+  <div class="container">
+    <h2>📍 Current Status</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>🔑 Auth Token</h3>
+        <div id="authStatus"></div>
+      </div>
+      <div class="card">
+        <h3>🎫 Guest Session</h3>
+        <div id="sessionStatus"></div>
+      </div>
+      <div class="card">
+        <h3>👤 User Data</h3>
+        <div id="userStatus"></div>
+      </div>
+    </div>
+    <button onclick="checkStatus()" class="info">🔄 Refresh Status</button>
+    <button onclick="clearAll()" class="danger">🗑️ Clear All</button>
+  </div>
+
+  <div class="container">
+    <h2>🧪 Test Operations</h2>
+    
+    <h3>1. Check LocalStorage</h3>
+    <button onclick="showLocalStorage()">📦 Show LocalStorage</button>
+    <div id="localStorageResult"></div>
+    
+    <h3>2. Test Add to Cart (Guest)</h3>
+    <input type="text" id="productId" placeholder="Product ID (e.g., 671488ad8f0d1337c2815f45)" />
+    <input type="text" id="size" placeholder="Size (e.g., M)" />
+    <input type="text" id="sku" placeholder="SKU (e.g., YORAA-001-M)" />
+    <button onclick="testAddToCartGuest()">➕ Add to Cart (Guest)</button>
+    <div id="addGuestResult"></div>
+    
+    <h3>3. Test Add to Cart (Authenticated)</h3>
+    <button onclick="testAddToCartAuth()">➕ Add to Cart (Auth)</button>
+    <div id="addAuthResult"></div>
+    
+    <h3>4. Fetch Cart</h3>
+    <button onclick="fetchCartGuest()">📥 Fetch Cart (Guest)</button>
+    <button onclick="fetchCartAuth()">📥 Fetch Cart (Auth)</button>
+    <div id="fetchResult"></div>
+    
+    <h3>5. Compare Session IDs</h3>
+    <button onclick="compareSessionIds()">🔍 Compare Sessions</button>
+    <div id="compareResult"></div>
+  </div>
+
+  <div class="container">
+    <h2>📋 Debug Log</h2>
+    <button onclick="clearLog()">🗑️ Clear Log</button>
+    <pre id="debugLog">Ready to debug...</pre>
+  </div>
+
+  <script>
+    const API_BASE = 'http://185.193.19.244:8080/api';
+    let debugLog = [];
+
+    function log(message, type = 'info') {
+      const timestamp = new Date().toLocaleTimeString();
+      const emoji = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+      debugLog.push(`[${timestamp}] ${emoji} ${message}`);
+      document.getElementById('debugLog').textContent = debugLog.join('\n');
+    }
+
+    function clearLog() {
+      debugLog = [];
+      document.getElementById('debugLog').textContent = 'Log cleared...';
+    }
+
+    function checkStatus() {
+      const authToken = localStorage.getItem('authToken');
+      const sessionId = localStorage.getItem('cart_session_id');
+      const userData = localStorage.getItem('userData');
+
+      document.getElementById('authStatus').innerHTML = authToken 
+        ? `<span class="badge success">EXISTS</span><br><small>${authToken.substring(0, 30)}...</small>`
+        : '<span class="badge error">NONE</span>';
+
+      document.getElementById('sessionStatus').innerHTML = sessionId 
+        ? `<span class="badge success">EXISTS</span><br><small>${sessionId}</small>`
+        : '<span class="badge error">NONE</span>';
+
+      document.getElementById('userStatus').innerHTML = userData 
+        ? `<span class="badge success">LOGGED IN</span><br><small>${JSON.parse(userData).email || 'N/A'}</small>`
+        : '<span class="badge error">GUEST</span>';
+
+      log('Status checked');
+    }
+
+    function showLocalStorage() {
+      const storage = {
+        authToken: localStorage.getItem('authToken') ? 'EXISTS' : 'NONE',
+        cart_session_id: localStorage.getItem('cart_session_id') || 'NONE',
+        userData: localStorage.getItem('userData') ? JSON.parse(localStorage.getItem('userData')) : 'NONE',
+        allKeys: Object.keys(localStorage)
+      };
+
+      document.getElementById('localStorageResult').innerHTML = `
+        <div class="status info">
+          <pre>${JSON.stringify(storage, null, 2)}</pre>
+        </div>
+      `;
+      log('LocalStorage displayed');
+    }
+
+    async function testAddToCartGuest() {
+      const productId = document.getElementById('productId').value;
+      const size = document.getElementById('size').value;
+      const sku = document.getElementById('sku').value;
+
+      if (!productId || !size || !sku) {
+        alert('Please fill all fields!');
+        return;
+      }
+
+      // Generate or get session ID
+      let sessionId = localStorage.getItem('cart_session_id');
+      if (!sessionId) {
+        sessionId = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        localStorage.setItem('cart_session_id', sessionId);
+        log(`Created new guest session: ${sessionId}`, 'success');
+      }
+
+      const addData = {
+        itemId: productId,
+        size: size,
+        sku: sku,
+        quantity: 1,
+        sessionId: sessionId
+      };
+
+      log(`Sending add to cart request:\n${JSON.stringify(addData, null, 2)}`);
+
+      try {
+        const response = await fetch(`${API_BASE}/cart/add`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(addData)
+        });
+
+        const data = await response.json();
+        log(`Response: ${JSON.stringify(data, null, 2)}`, response.ok ? 'success' : 'error');
+
+        document.getElementById('addGuestResult').innerHTML = `
+          <div class="status ${response.ok ? 'success' : 'error'}">
+            <strong>Status:</strong> ${response.status} ${response.statusText}<br>
+            <strong>Session ID used:</strong> ${sessionId}<br>
+            <pre>${JSON.stringify(data, null, 2)}</pre>
+          </div>
+        `;
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+        document.getElementById('addGuestResult').innerHTML = `
+          <div class="status error">
+            <strong>Error:</strong> ${err.message}
+          </div>
+        `;
+      }
+    }
+
+    async function fetchCartGuest() {
+      const sessionId = localStorage.getItem('cart_session_id');
+
+      if (!sessionId) {
+        alert('No guest session found! Add an item first.');
+        return;
+      }
+
+      log(`Fetching guest cart with sessionId: ${sessionId}`);
+
+      try {
+        const response = await fetch(`${API_BASE}/cart/guest?sessionId=${sessionId}`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+          }
+        });
+
+        const data = await response.json();
+        log(`Cart fetch response: ${JSON.stringify(data, null, 2)}`, response.ok ? 'success' : 'error');
+
+        document.getElementById('fetchResult').innerHTML = `
+          <div class="status ${response.ok ? 'success' : 'error'}">
+            <strong>Status:</strong> ${response.status} ${response.statusText}<br>
+            <strong>Session ID used:</strong> ${sessionId}<br>
+            <strong>Items found:</strong> ${data.data?.length || 0}<br>
+            <pre>${JSON.stringify(data, null, 2)}</pre>
+          </div>
+        `;
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+        document.getElementById('fetchResult').innerHTML = `
+          <div class="status error">
+            <strong>Error:</strong> ${err.message}
+          </div>
+        `;
+      }
+    }
+
+    async function fetchCartAuth() {
+      const authToken = localStorage.getItem('authToken');
+
+      if (!authToken) {
+        alert('No auth token found! Please login first.');
+        return;
+      }
+
+      log(`Fetching authenticated cart`);
+
+      try {
+        const response = await fetch(`${API_BASE}/cart/user`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`
+          }
+        });
+
+        const data = await response.json();
+        log(`Cart fetch response: ${JSON.stringify(data, null, 2)}`, response.ok ? 'success' : 'error');
+
+        document.getElementById('fetchResult').innerHTML = `
+          <div class="status ${response.ok ? 'success' : 'error'}">
+            <strong>Status:</strong> ${response.status} ${response.statusText}<br>
+            <strong>Auth Token used:</strong> ${authToken.substring(0, 30)}...<br>
+            <strong>Items found:</strong> ${data.data?.length || 0}<br>
+            <pre>${JSON.stringify(data, null, 2)}</pre>
+          </div>
+        `;
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+        document.getElementById('fetchResult').innerHTML = `
+          <div class="status error">
+            <strong>Error:</strong> ${err.message}
+          </div>
+        `;
+      }
+    }
+
+    async function compareSessionIds() {
+      log('Comparing session IDs between add and fetch...');
+
+      const sessionId = localStorage.getItem('cart_session_id');
+      const authToken = localStorage.getItem('authToken');
+
+      const analysis = {
+        currentSessionId: sessionId || 'NONE',
+        authToken: authToken ? 'EXISTS' : 'NONE',
+        userType: authToken ? 'AUTHENTICATED' : (sessionId ? 'GUEST' : 'NONE'),
+        recommendation: ''
+      };
+
+      if (!authToken && !sessionId) {
+        analysis.recommendation = '❌ No session ID or auth token! You need to add an item first to create a guest session.';
+      } else if (authToken && sessionId) {
+        analysis.recommendation = '⚠️ Both auth token and session ID exist! Cart should use auth token only. Guest session should be cleared after login.';
+      } else if (authToken) {
+        analysis.recommendation = '✅ Using authenticated cart. Session ID: ' + authToken.substring(0, 20) + '...';
+      } else if (sessionId) {
+        analysis.recommendation = '✅ Using guest cart. Session ID: ' + sessionId;
+      }
+
+      document.getElementById('compareResult').innerHTML = `
+        <div class="status info">
+          <pre>${JSON.stringify(analysis, null, 2)}</pre>
+        </div>
+      `;
+
+      log(analysis.recommendation);
+    }
+
+    function clearAll() {
+      if (confirm('Clear all localStorage data?')) {
+        localStorage.clear();
+        log('LocalStorage cleared', 'success');
+        checkStatus();
+        alert('✅ All cleared!');
+      }
+    }
+
+    // Initialize
+    checkStatus();
+  </script>
+</body>
+</html>

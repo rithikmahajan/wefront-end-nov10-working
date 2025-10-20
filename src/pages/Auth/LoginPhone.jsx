@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import googleLogo from "../../assets/google.png";
 import appleLogo from "../../assets/apple.png";
 import indiaLogo from "../../assets/india.png";
@@ -22,15 +22,37 @@ const LoginPhone = () => {
 
   const navigate = useNavigate();
 
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (recaptchaVerifier.current) {
+        try {
+          recaptchaVerifier.current.clear();
+        } catch (error) {
+          console.log("Error clearing recaptcha on unmount:", error);
+        }
+      }
+    };
+  }, []);
+
   // Setup reCAPTCHA
   const setupRecaptcha = () => {
     if (!recaptchaVerifier.current) {
-      recaptchaVerifier.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible',
-        callback: () => {
-          console.log("reCAPTCHA verified");
-        }
-      });
+      try {
+        recaptchaVerifier.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+          size: 'invisible',
+          callback: (response) => {
+            console.log("reCAPTCHA verified successfully", response);
+          },
+          'error-callback': (error) => {
+            console.error("reCAPTCHA error:", error);
+            setError("reCAPTCHA verification failed. Please refresh the page and try again.");
+          }
+        });
+      } catch (error) {
+        console.error("reCAPTCHA setup error:", error);
+        setError("Failed to initialize reCAPTCHA. Please refresh the page.");
+      }
     }
   };
 
@@ -60,9 +82,31 @@ const LoginPhone = () => {
       setLoading(true);
       setError(null);
       
+      // Clear any existing recaptcha verifier
+      if (recaptchaVerifier.current) {
+        try {
+          recaptchaVerifier.current.clear();
+          recaptchaVerifier.current = null;
+        } catch (clearError) {
+          console.log("Error clearing recaptcha:", clearError);
+        }
+      }
+      
       setupRecaptcha();
+      
+      // Ensure recaptcha is set up before proceeding
+      if (!recaptchaVerifier.current) {
+        throw new Error("Failed to initialize reCAPTCHA");
+      }
+      
       const phoneNumber = `+91${phone}`;
+      console.log("Sending OTP to:", phoneNumber);
+      
       const confirmation = await signInWithPhoneNumber(auth, phoneNumber, recaptchaVerifier.current);
+      
+      if (!confirmation) {
+        throw new Error("No OTP received - reCAPTCHA verification may have failed");
+      }
       
       setConfirmationResult(confirmation);
       setOtpSent(true);
@@ -74,7 +118,9 @@ const LoginPhone = () => {
       // Better error messages
       let errorMessage = "Failed to send OTP. Please try again.";
       
-      if (err.code === 'auth/invalid-phone-number') {
+      if (!err) {
+        errorMessage = "reCAPTCHA verification failed. Please refresh the page and try again.";
+      } else if (err.code === 'auth/invalid-phone-number') {
         errorMessage = "Invalid phone number format.";
       } else if (err.code === 'auth/quota-exceeded') {
         errorMessage = "SMS quota exceeded. Please try again later.";
@@ -82,11 +128,23 @@ const LoginPhone = () => {
         errorMessage = "Phone authentication is not enabled. Please contact support.";
       } else if (err.code === 'auth/too-many-requests') {
         errorMessage = "Too many attempts. Please try again later.";
+      } else if (err.code === 'auth/captcha-check-failed') {
+        errorMessage = "reCAPTCHA verification failed. Please refresh and try again.";
       } else if (err.message) {
         errorMessage = err.message;
       }
       
       setError(errorMessage);
+      
+      // Clear recaptcha on error so it can be reinitialized
+      if (recaptchaVerifier.current) {
+        try {
+          recaptchaVerifier.current.clear();
+          recaptchaVerifier.current = null;
+        } catch (clearError) {
+          console.log("Error clearing recaptcha after error:", clearError);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -110,13 +168,30 @@ const LoginPhone = () => {
       
       // Get Firebase token and send to backend
       const firebaseToken = await result.user.getIdToken();
+      console.log("Firebase token obtained for phone:", result.user.phoneNumber);
+      console.log("Token (first 20 chars):", firebaseToken.substring(0, 20) + "...");
       
       // TODO: Send to your backend API for verification and user creation
-      // const response = await authAPI.loginWithPhone({
-      //   phone: result.user.phoneNumber,
-      //   firebaseToken,
-      //   firebaseUid: result.user.uid
-      // });
+      // Uncomment and implement this when backend is ready:
+      /*
+      try {
+        const response = await authAPI.loginWithPhone({
+          phone: result.user.phoneNumber,
+          firebaseToken,
+          firebaseUid: result.user.uid
+        });
+        
+        if (response.data?.data?.token) {
+          setAuthToken(response.data.data.token);
+        }
+        if (response.data?.data?.user) {
+          setUserData(response.data.data.user);
+        }
+      } catch (backendError) {
+        console.error("Backend login error:", backendError);
+        // Still allow navigation to home even if backend fails
+      }
+      */
       
       navigate("/");
     } catch (err) {
@@ -210,7 +285,7 @@ const LoginPhone = () => {
   return (
     <div className="w-full min-h-screen flex justify-center items-center bg-gray-100 py-16">
       <div className="w-2/6 rounded-xl bg-white shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)] p-6">
-        <p className="font-light text-end text-sm">SKIP</p>
+        <p className="font-light text-end text-sm cursor-pointer hover:text-gray-600" onClick={() => navigate("/")}>SKIP</p>
 
         <h1 className="font-bold text-2xl text-center my-4">
           Log into your account

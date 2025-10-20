@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wishlist Debug Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .test-section {
+            background: #f5f5f5;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .response {
+            background: #fff;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            margin: 10px 0;
+        }
+        button {
+            background: #000;
+            color: #fff;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #333;
+        }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Wishlist Debug Test</h1>
+    
+    <div class="test-section">
+        <h2>Authentication</h2>
+        <input type="text" id="token" placeholder="Paste your token here" style="width: 100%; padding: 10px;">
+        <p>Get token from localStorage.getItem('token') in console</p>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Wishlist API</h2>
+        <button onclick="getWishlist()">Get Wishlist</button>
+        <button onclick="addToWishlist()">Add Item to Wishlist</button>
+        <div id="wishlist-response" class="response"></div>
+    </div>
+
+    <script>
+        const API_URL = 'https://api.yoraa.in.net/api';
+
+        function getToken() {
+            return document.getElementById('token').value;
+        }
+
+        async function getWishlist() {
+            const response = document.getElementById('wishlist-response');
+            const token = getToken();
+            
+            if (!token) {
+                response.innerHTML = '<span class="error">Please enter token first</span>';
+                return;
+            }
+
+            try {
+                response.innerHTML = 'Loading...';
+                
+                const res = await fetch(`${API_URL}/wishlist`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await res.json();
+                
+                response.innerHTML = `
+<span class="${res.ok ? 'success' : 'error'}">Status: ${res.status}</span>
+
+<strong>Full Response:</strong>
+${JSON.stringify(data, null, 2)}
+
+<strong>Analysis:</strong>
+- Response has 'data' key: ${data.data !== undefined}
+- Response has 'items' key: ${data.items !== undefined}
+- Response is array: ${Array.isArray(data)}
+- data.data is array: ${Array.isArray(data.data)}
+- data.items is array: ${Array.isArray(data.items)}
+
+<strong>Data Structure:</strong>
+${data.data ? 'data.data = ' + JSON.stringify(data.data, null, 2) : 'No data.data'}
+${data.items ? 'data.items = ' + JSON.stringify(data.items, null, 2) : 'No data.items'}
+                `;
+            } catch (err) {
+                response.innerHTML = `<span class="error">Error: ${err.message}</span>`;
+            }
+        }
+
+        async function addToWishlist() {
+            const response = document.getElementById('wishlist-response');
+            const token = getToken();
+            
+            if (!token) {
+                response.innerHTML = '<span class="error">Please enter token first</span>';
+                return;
+            }
+
+            // Use a sample product ID - replace with actual
+            const itemId = prompt('Enter product/item ID to add:');
+            if (!itemId) return;
+
+            try {
+                response.innerHTML = 'Adding to wishlist...';
+                
+                const res = await fetch(`${API_URL}/wishlist/add`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ itemId })
+                });
+
+                const data = await res.json();
+                
+                response.innerHTML = `
+<span class="${res.ok ? 'success' : 'error'}">Status: ${res.status}</span>
+
+<strong>Add Response:</strong>
+${JSON.stringify(data, null, 2)}
+
+Now click "Get Wishlist" to see updated list
+                `;
+            } catch (err) {
+                response.innerHTML = `<span class="error">Error: ${err.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>

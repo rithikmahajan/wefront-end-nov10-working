@@ -1,13 +1,80 @@
-import nikeShoeimg from "../assets/NikeShoe.png";
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router";
+import ProductCard from "../components/ProductCard";
+import { productAPI } from "../services/apiEndpoints";
 
 function Search() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
+  const [searchResults, setSearchResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [hasSearched, setHasSearched] = useState(false);
+
+  // Fetch search results when query changes
+  const fetchSearchResults = useCallback(async (query) => {
+    if (!query || query.trim().length === 0) {
+      setSearchResults([]);
+      setHasSearched(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      setHasSearched(true);
+      
+      const response = await productAPI.search(query);
+      const results = response.data?.data || response.data?.items || response.data || [];
+      setSearchResults(results);
+      
+      console.log(`✅ Search results for "${query}":`, results.length, "items found");
+    } catch (err) {
+      console.error("Error searching products:", err);
+      setError(err.response?.data?.message || "Failed to search products. Please try again.");
+      setSearchResults([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Load search results on mount if query exists in URL
+  useEffect(() => {
+    const query = searchParams.get("q");
+    if (query) {
+      setSearchQuery(query);
+      fetchSearchResults(query);
+    }
+  }, [searchParams, fetchSearchResults]);
+
+  // Handle search input change
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+  };
+
+  // Handle search submit
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      setSearchParams({ q: searchQuery.trim() });
+      fetchSearchResults(searchQuery.trim());
+    }
+  };
+
+  // Handle Enter key press
+  const handleKeyPress = (e) => {
+    if (e.key === "Enter") {
+      handleSearchSubmit(e);
+    }
+  };
+
   return (
-    <div className="px-4">
+    <div className="px-4 min-h-screen">
       <h1 className="my-8 text-center font-bold text-2xl">SEARCH OUR SITE</h1>
       
       {/* Search Bar */}
-      <div className="flex justify-center items-center gap-3 mb-8">
-        <div>
+      <form onSubmit={handleSearchSubmit} className="flex justify-center items-center gap-3 mb-8">
+        <button type="submit" className="cursor-pointer">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="24"
@@ -23,98 +90,88 @@ function Search() {
               strokeLinejoin="round"
             />
           </svg>
-        </div>
+        </button>
         <div className="border-b border-black pb-1">
           <input
             className="text-black border-none placeholder-black outline-none focus:outline-none bg-transparent w-64 py-1"
-            placeholder="Search"
+            placeholder="Search for products..."
             type="text"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            onKeyPress={handleKeyPress}
           />
         </div>
-      </div>
+      </form>
 
       {/* Search Results Section */}
       <div className="mb-8">
-        <h3 className="mb-4 font-semibold text-center">SEARCH FOR "DEN"</h3>
-        <p className="mb-8 text-center text-gray-600">
-          Suggestion : denim shirt denim pant denim shorts
-        </p>
+        {loading ? (
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-black"></div>
+            <p className="mt-4 text-gray-600">Searching...</p>
+          </div>
+        ) : error ? (
+          <div className="text-center text-red-600">
+            <p>{error}</p>
+          </div>
+        ) : hasSearched && searchQuery ? (
+          <>
+            <h3 className="mb-4 font-semibold text-center">
+              {searchResults.length > 0 
+                ? `SEARCH RESULTS FOR "${searchQuery.toUpperCase()}"` 
+                : `NO RESULTS FOUND FOR "${searchQuery.toUpperCase()}"`}
+            </h3>
+            {searchResults.length > 0 && (
+              <p className="mb-8 text-center text-gray-600">
+                Found {searchResults.length} {searchResults.length === 1 ? "product" : "products"}
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="text-center text-gray-600">
+            <p>Enter a search term to find products</p>
+          </div>
+        )}
       </div>
 
-      {/* Navigation Controls */}
-      <div className="flex justify-end px-8 mb-6">
-        <div className="flex gap-4">
-          <button className="p-1">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <path
-                d="M15.5256 18.966L8.55859 12L15.5256 5.03296"
-                stroke="#9E9EA0"
-                strokeWidth="1.5"
-              />
-            </svg>
-          </button>
-          <button className="p-1">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <path
-                d="M8.47461 18.966L15.4406 12L8.47461 5.03296"
-                stroke="#9E9EA0"
-                strokeWidth="1.5"
-              />
-            </svg>
-          </button>
+      {/* Product Cards Grid */}
+      {searchResults.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-6 px-4 pb-12">
+          {searchResults.map((product) => (
+            <ProductCard
+              key={product._id || product.id}
+              id={product._id || product.id}
+              imgUrl={product.images || product.imgUrl || [product.image] || []}
+              name={product.name || product.title || "Unnamed Product"}
+              price={product.price || product.salePrice || 0}
+              size={product.sizes?.[0] || product.size || "M"}
+            />
+          ))}
         </div>
-      </div>
+      )}
 
-      {/* Product Cards */}
-      <div className="flex justify-center gap-6 px-4">
-        <Card />
-        <Card />
-        <Card />
-      </div>
-    </div>
-  );
-}
-
-function Card() {
-  return (
-    <div className="w-[280px] flex flex-col relative">
-      <div className="relative bg-gray-100 rounded-lg overflow-hidden">
-        <img className="w-full h-64 object-cover" src={nikeShoeimg} alt="Nike Shoe" />
-        
-        {/* Heart Icon */}
-        <div className="absolute top-4 right-4">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <g clipPath="url(#clip0_760_8957)">
-              <path d="M10.0005 17.5L16.9818 10.4188C17.7144 9.68612 18.126 8.69242 18.126 7.65628C18.126 6.62014 17.7144 5.62644 16.9818 4.89378C16.2491 4.16112 15.2554 3.74951 14.2193 3.74951C13.1831 3.74951 12.1894 4.16112 11.4568 4.89378L10.0005 6.25003L8.54427 4.89378C7.8116 4.16112 6.8179 3.74951 5.78176 3.74951C4.74563 3.74951 3.75193 4.16112 3.01926 4.89378C2.2866 5.62644 1.875 6.62014 1.875 7.65628C1.875 8.69242 2.2866 9.68612 3.01926 10.4188L10.0005 17.5Z" stroke="black" strokeLinecap="round" strokeLinejoin="round"/>
-            </g>
-            <defs>
-              <clipPath id="clip0_760_8957">
-                <rect width="20" height="20" fill="white"/>
-              </clipPath>
-            </defs>
+      {/* Empty State */}
+      {hasSearched && searchResults.length === 0 && !loading && !error && (
+        <div className="text-center py-12">
+          <svg
+            className="mx-auto h-24 w-24 text-gray-400 mb-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.5}
+              d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
           </svg>
+          <h3 className="text-xl font-semibold text-gray-900 mb-2">No products found</h3>
+          <p className="text-gray-600">
+            Try searching with different keywords or check your spelling
+          </p>
         </div>
-        
-        {/* Shopping Bag Icon */}
-        <div className="absolute bottom-4 right-4">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="19" viewBox="0 0 16 19" fill="none">
-            <path d="M13.9043 5.45386L14.54 18.3552H0.524414L1.16113 5.45386H13.9043Z" stroke="#14142B"/>
-            <path d="M4.10937 8.06365L4.10938 4.42382C4.10938 3.51577 4.4701 2.64491 5.11219 2.00281C5.75428 1.36072 6.62514 1 7.5332 1C8.44125 1 9.31212 1.36072 9.95421 2.00281C10.5963 2.64491 10.957 3.51577 10.957 4.42382V8.06365" stroke="#14142B"/>
-          </svg>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Wishlist Test</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+        }
+        .section {
+            background: #252526;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border: 1px solid #3e3e42;
+        }
+        button {
+            background: #0e639c;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #1177bb; }
+        input {
+            background: #3c3c3c;
+            border: 1px solid #3e3e42;
+            color: #d4d4d4;
+            padding: 8px;
+            border-radius: 4px;
+            width: 100%;
+            margin: 5px 0;
+        }
+        .success { color: #4ec9b0; }
+        .error { color: #f48771; }
+        .warning { color: #ce9178; }
+        pre {
+            background: #1e1e1e;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quick Wishlist Debug</h1>
+    
+    <div class="section">
+        <h3>Step 1: Get Token</h3>
+        <p>Open console (F12) and run: <code>localStorage.getItem('token')</code></p>
+        <input type="text" id="token" placeholder="Paste token here">
+    </div>
+
+    <div class="section">
+        <h3>Step 2: Test Wishlist</h3>
+        <button onclick="testWishlist()">🧪 Run Full Test</button>
+        <button onclick="getWishlist()">📥 Get Wishlist Only</button>
+        <button onclick="clearResults()">🗑️ Clear</button>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        const API_URL = 'https://api.yoraa.in.net/api';
+
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const color = type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : '';
+            results.innerHTML += `<div class="section ${color}">${message}</div>`;
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        async function getWishlist() {
+            clearResults();
+            const token = document.getElementById('token').value;
+            
+            if (!token) {
+                log('❌ Please enter token first', 'error');
+                return;
+            }
+
+            try {
+                log('📡 Fetching wishlist...');
+                
+                const res = await fetch(`${API_URL}/wishlist`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await res.json();
+                
+                log(`<strong>Status:</strong> ${res.status} ${res.statusText}`, res.ok ? 'success' : 'error');
+                
+                log(`<strong>Full Response:</strong><pre>${JSON.stringify(data, null, 2)}</pre>`);
+                
+                // Analyze structure
+                const analysis = `
+<strong>🔍 Structure Analysis:</strong>
+- Response type: ${typeof data}
+- Is array: ${Array.isArray(data)}
+- Has 'data' key: ${data.data !== undefined}
+- Has 'items' key: ${data.items !== undefined}
+- Has 'wishlist' key: ${data.wishlist !== undefined}
+- data.data type: ${typeof data.data}
+- data.data is array: ${Array.isArray(data.data)}
+- data.data length: ${Array.isArray(data.data) ? data.data.length : 'N/A'}
+- All keys: ${Object.keys(data).join(', ')}
+                `;
+                log(analysis, 'warning');
+
+                // Try to find the items
+                let items = null;
+                if (Array.isArray(data.data)) items = data.data;
+                else if (Array.isArray(data.items)) items = data.items;
+                else if (Array.isArray(data.wishlist)) items = data.wishlist;
+                else if (Array.isArray(data)) items = data;
+
+                if (items) {
+                    log(`<strong>✅ Found items array:</strong> ${items.length} items`, 'success');
+                    if (items.length > 0) {
+                        log(`<strong>First item structure:</strong><pre>${JSON.stringify(items[0], null, 2)}</pre>`);
+                    }
+                } else {
+                    log('❌ Could not find items array in response', 'error');
+                }
+
+            } catch (err) {
+                log(`❌ Error: ${err.message}`, 'error');
+                console.error(err);
+            }
+        }
+
+        async function testWishlist() {
+            clearResults();
+            const token = document.getElementById('token').value;
+            
+            if (!token) {
+                log('❌ Please enter token first', 'error');
+                return;
+            }
+
+            // Step 1: Get current wishlist
+            log('<h3>📥 Step 1: Get Current Wishlist</h3>');
+            await getWishlist();
+
+            // Wait a bit
+            await new Promise(resolve => setTimeout(resolve, 1000));
+
+            // Step 2: Try to get a product to add
+            log('<h3>🛍️ Step 2: Fetch Products</h3>');
+            try {
+                const res = await fetch(`${API_URL}/items?limit=1`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const data = await res.json();
+                
+                let products = data.data?.items || data.data || data.items || data;
+                if (Array.isArray(products) && products.length > 0) {
+                    const product = products[0];
+                    log(`✅ Found product: ${product.name || 'Unknown'} (ID: ${product._id})`, 'success');
+                    
+                    // Step 3: Add to wishlist
+                    log('<h3>➕ Step 3: Add to Wishlist</h3>');
+                    const addRes = await fetch(`${API_URL}/wishlist/add`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ itemId: product._id })
+                    });
+                    
+                    const addData = await addRes.json();
+                    log(`<strong>Add Response:</strong><pre>${JSON.stringify(addData, null, 2)}</pre>`, addRes.ok ? 'success' : 'error');
+                    
+                    // Step 4: Get wishlist again
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    log('<h3>🔄 Step 4: Get Wishlist Again</h3>');
+                    await getWishlist();
+                    
+                } else {
+                    log('❌ No products found', 'error');
+                }
+            } catch (err) {
+                log(`❌ Error: ${err.message}`, 'error');
+                console.error(err);
+            }
+        }
+
+        // Auto-load token if available
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedToken = localStorage.getItem('token');
+            if (savedToken) {
+                document.getElementById('token').value = savedToken;
+                log('✅ Token loaded from localStorage', 'success');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management API Test - Yoraa.in</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .test-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .test-card h2 {
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #555;
+            font-size: 14px;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            width: 100%;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.danger {
+            background: linear-gradient(135deg, #f56565 0%, #c53030 100%);
+        }
+
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.6;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .result pre {
+            margin-top: 10px;
+            background: rgba(0,0,0,0.05);
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin: 5px 5px 5px 0;
+        }
+
+        .status-badge.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-badge.warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-badge.admin {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .info-section {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .info-section h2 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-row label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .info-row value {
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>👥 User Management API Test</h1>
+            <p>Test all user profile and account management endpoints</p>
+        </div>
+
+        <!-- Current User Info -->
+        <div class="info-section" id="currentUserInfo" style="display: none;">
+            <h2>📋 Current User Information</h2>
+            <div id="userInfoContent"></div>
+        </div>
+
+        <!-- Test Cards -->
+        <div class="test-grid">
+            <!-- Login First -->
+            <div class="test-card">
+                <h2>🔐 Login First</h2>
+                <p style="color: #666; margin-bottom: 15px;">Login to test user management features</p>
+                <div class="form-group">
+                    <label>Email or Phone</label>
+                    <input type="text" id="loginEmail" placeholder="john@example.com or 9876543210">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" placeholder="Your password">
+                </div>
+                <button onclick="testLogin()">Login</button>
+                <div id="loginResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Get User Profile -->
+            <div class="test-card">
+                <h2>👤 Get My Profile</h2>
+                <p style="color: #666; margin-bottom: 15px;">Fetch current user profile from backend</p>
+                <button onclick="testGetProfile()">Get Profile</button>
+                <div id="profileResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Update Profile -->
+            <div class="test-card">
+                <h2>✏️ Update Profile</h2>
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="updateName" placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" id="updateEmail" placeholder="john@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="tel" id="updatePhone" placeholder="9876543210">
+                </div>
+                <button onclick="testUpdateProfile()">Update Profile</button>
+                <div id="updateResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Update Location Preferences -->
+            <div class="test-card">
+                <h2>🌍 Update Location</h2>
+                <div class="form-group">
+                    <label>Country</label>
+                    <select id="preferredCountry">
+                        <option value="IN">India</option>
+                        <option value="US">United States</option>
+                        <option value="GB">United Kingdom</option>
+                        <option value="CA">Canada</option>
+                        <option value="AU">Australia</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Currency</label>
+                    <select id="preferredCurrency">
+                        <option value="INR">INR (₹)</option>
+                        <option value="USD">USD ($)</option>
+                        <option value="GBP">GBP (£)</option>
+                        <option value="CAD">CAD ($)</option>
+                        <option value="AUD">AUD ($)</option>
+                    </select>
+                </div>
+                <button onclick="testUpdateLocation()">Update Location</button>
+                <div id="locationResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Register FCM Token -->
+            <div class="test-card">
+                <h2>📱 Register FCM Token</h2>
+                <p style="color: #666; margin-bottom: 15px;">Register device for push notifications</p>
+                <div class="form-group">
+                    <label>FCM Token</label>
+                    <input type="text" id="fcmToken" placeholder="firebase-cloud-messaging-token">
+                </div>
+                <div class="form-group">
+                    <label>Platform</label>
+                    <select id="platform">
+                        <option value="android">Android</option>
+                        <option value="ios">iOS</option>
+                    </select>
+                </div>
+                <button onclick="testRegisterFCM()">Register Token</button>
+                <div id="fcmResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Get User by ID -->
+            <div class="test-card">
+                <h2>🔍 Get User by ID</h2>
+                <div class="form-group">
+                    <label>User ID</label>
+                    <input type="text" id="searchUserId" placeholder="Enter user ID">
+                </div>
+                <button onclick="testGetUserById()">Get User</button>
+                <div id="userByIdResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Get All Users (Admin) -->
+            <div class="test-card">
+                <h2>👥 Get All Users</h2>
+                <p style="color: #666; margin-bottom: 15px;"><strong>Admin Only:</strong> List all users</p>
+                <button onclick="testGetAllUsers()">Get All Users</button>
+                <div id="allUsersResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Get Total Users (Admin) -->
+            <div class="test-card">
+                <h2>📊 Get Total Users</h2>
+                <p style="color: #666; margin-bottom: 15px;"><strong>Admin Only:</strong> Get user count</p>
+                <button onclick="testGetTotalUsers()">Get Total Count</button>
+                <div id="totalUsersResult" class="result" style="display: none;"></div>
+            </div>
+
+            <!-- Delete Account -->
+            <div class="test-card">
+                <h2>🗑️ Delete Account</h2>
+                <p style="color: #ff0000; margin-bottom: 15px;"><strong>DANGER:</strong> This action cannot be undone!</p>
+                <div class="form-group">
+                    <label>User ID to Delete</label>
+                    <input type="text" id="deleteUserId" placeholder="Enter user ID">
+                </div>
+                <button class="danger" onclick="testDeleteAccount()">Delete Account</button>
+                <div id="deleteResult" class="result" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://api.yoraa.in.net/api';
+        let authToken = localStorage.getItem('token') || '';
+        let currentUserId = '';
+
+        // Update auth token display
+        function updateAuthStatus() {
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            
+            if (authToken && user._id) {
+                currentUserId = user._id;
+                document.getElementById('currentUserInfo').style.display = 'block';
+                
+                const badges = `
+                    ${user.isAdmin ? '<span class="status-badge admin">Admin</span>' : '<span class="status-badge success">User</span>'}
+                    ${user.isVerified ? '<span class="status-badge success">Verified</span>' : '<span class="status-badge warning">Unverified</span>'}
+                    ${user.isEmailVerified ? '<span class="status-badge success">Email ✓</span>' : ''}
+                    ${user.isPhoneVerified ? '<span class="status-badge success">Phone ✓</span>' : ''}
+                `;
+                
+                document.getElementById('userInfoContent').innerHTML = `
+                    <div class="info-row">
+                        <label>User ID:</label>
+                        <value>${user._id || 'N/A'}</value>
+                    </div>
+                    <div class="info-row">
+                        <label>Name:</label>
+                        <value>${user.name || 'N/A'}</value>
+                    </div>
+                    <div class="info-row">
+                        <label>Email:</label>
+                        <value>${user.email || 'N/A'}</value>
+                    </div>
+                    <div class="info-row">
+                        <label>Phone:</label>
+                        <value>${user.phNo || 'N/A'}</value>
+                    </div>
+                    <div class="info-row">
+                        <label>Status:</label>
+                        <value>${badges}</value>
+                    </div>
+                    <div class="info-row">
+                        <label>Auth Provider:</label>
+                        <value>${user.authProvider || 'N/A'}</value>
+                    </div>
+                    <div class="info-row">
+                        <label>Location:</label>
+                        <value>${user.preferredCountry || 'N/A'} (${user.preferredCurrency || 'N/A'})</value>
+                    </div>
+                `;
+            }
+        }
+
+        // Test Login
+        async function testLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const resultDiv = document.getElementById('loginResult');
+
+            if (!email || !password) {
+                showResult(resultDiv, false, 'Please enter email/phone and password');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        email: email.includes('@') ? email : undefined,
+                        phNo: !email.includes('@') ? email : undefined,
+                        password 
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.data?.token) {
+                    authToken = data.data.token;
+                    localStorage.setItem('token', authToken);
+                    localStorage.setItem('user', JSON.stringify(data.data.user));
+                    
+                    updateAuthStatus();
+                    showResult(resultDiv, true, `Login successful!`, data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Login failed', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Get Profile
+        async function testGetProfile() {
+            const resultDiv = document.getElementById('profileResult');
+
+            if (!authToken) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/user/getUser`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    localStorage.setItem('user', JSON.stringify(data));
+                    updateAuthStatus();
+                    showResult(resultDiv, true, 'Profile fetched successfully!', data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to fetch profile', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Update Profile
+        async function testUpdateProfile() {
+            const name = document.getElementById('updateName').value;
+            const email = document.getElementById('updateEmail').value;
+            const phNo = document.getElementById('updatePhone').value;
+            const resultDiv = document.getElementById('updateResult');
+
+            if (!authToken || !currentUserId) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            if (!name && !email && !phNo) {
+                showResult(resultDiv, false, 'Please fill at least one field');
+                return;
+            }
+
+            const updateData = {};
+            if (name) updateData.name = name;
+            if (email) updateData.email = email;
+            if (phNo) updateData.phNo = phNo;
+
+            try {
+                const response = await fetch(`${API_URL}/user/${currentUserId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(updateData)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    localStorage.setItem('user', JSON.stringify(data));
+                    updateAuthStatus();
+                    showResult(resultDiv, true, 'Profile updated successfully!', data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to update profile', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Update Location
+        async function testUpdateLocation() {
+            const country = document.getElementById('preferredCountry').value;
+            const currency = document.getElementById('preferredCurrency').value;
+            const resultDiv = document.getElementById('locationResult');
+
+            if (!authToken || !currentUserId) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/user/${currentUserId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        preferredCountry: country,
+                        preferredCurrency: currency
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    localStorage.setItem('user', JSON.stringify(data));
+                    updateAuthStatus();
+                    showResult(resultDiv, true, 'Location updated successfully!', data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to update location', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Register FCM Token
+        async function testRegisterFCM() {
+            const fcmToken = document.getElementById('fcmToken').value;
+            const platform = document.getElementById('platform').value;
+            const resultDiv = document.getElementById('fcmResult');
+
+            if (!authToken || !currentUserId) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            if (!fcmToken) {
+                showResult(resultDiv, false, 'Please enter FCM token');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/user/${currentUserId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ fcmToken, platform })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(resultDiv, true, 'FCM token registered successfully!', data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to register FCM token', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Get User by ID
+        async function testGetUserById() {
+            const userId = document.getElementById('searchUserId').value;
+            const resultDiv = document.getElementById('userByIdResult');
+
+            if (!authToken) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            if (!userId) {
+                showResult(resultDiv, false, 'Please enter user ID');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/user/${userId}`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(resultDiv, true, 'User fetched successfully!', data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to fetch user', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Get All Users (Admin)
+        async function testGetAllUsers() {
+            const resultDiv = document.getElementById('allUsersResult');
+
+            if (!authToken) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/user/getAlluser`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(resultDiv, true, `Found ${data.data?.length || 0} users`, data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to fetch users', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Get Total Users (Admin)
+        async function testGetTotalUsers() {
+            const resultDiv = document.getElementById('totalUsersResult');
+
+            if (!authToken) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/total-users`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(resultDiv, true, `Total users: ${data.data?.totalUsers || 0}`, data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to fetch user count', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Test Delete Account
+        async function testDeleteAccount() {
+            const userId = document.getElementById('deleteUserId').value;
+            const resultDiv = document.getElementById('deleteResult');
+
+            if (!authToken) {
+                showResult(resultDiv, false, 'Please login first');
+                return;
+            }
+
+            if (!userId) {
+                showResult(resultDiv, false, 'Please enter user ID');
+                return;
+            }
+
+            if (!confirm('Are you SURE you want to delete this account? This cannot be undone!')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/delete-user/${userId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showResult(resultDiv, true, 'Account deleted successfully!', data);
+                } else {
+                    showResult(resultDiv, false, data.message || 'Failed to delete account', data);
+                }
+            } catch (error) {
+                showResult(resultDiv, false, 'Network error: ' + error.message);
+            }
+        }
+
+        // Helper function to show results
+        function showResult(element, success, message, data = null) {
+            element.style.display = 'block';
+            element.className = `result ${success ? 'success' : 'error'}`;
+            element.innerHTML = `
+                <strong>${success ? '✅' : '❌'} ${message}</strong>
+                ${data ? `<pre>${JSON.stringify(data, null, 2)}</pre>` : ''}
+            `;
+        }
+
+        // Initialize on page load
+        updateAuthStatus();
+    </script>
+</body>
+</html>

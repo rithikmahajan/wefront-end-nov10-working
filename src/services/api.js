@@ -6,8 +6,8 @@ const getApiUrl = () => {
   const env = import.meta.env.MODE;
   
   if (env === 'development') {
-    // Local development - connect to local backend
-    return import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+    // Local development - connect to local backend running on port 8001
+    return import.meta.env.VITE_API_URL || 'http://localhost:8001/api';
   } else {
     // Production - yoraa.in connects to api.yoraa.in.net
     return import.meta.env.VITE_API_URL || 'https://api.yoraa.in.net/api';
@@ -32,7 +32,11 @@ const api = axios.create({
 // Request interceptor - Add auth token to all requests
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    // Try multiple token storage keys for backward compatibility
+    const token = localStorage.getItem('token') || 
+                  localStorage.getItem('authToken') || 
+                  localStorage.getItem('yoraa_auth_token');
+    
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -40,6 +44,11 @@ api.interceptors.request.use(
     // Log request in development
     if (import.meta.env.DEV) {
       console.log('📤 API Request:', config.method?.toUpperCase(), config.url);
+      if (token) {
+        console.log('🔑 Token:', token.substring(0, 20) + '...');
+      } else {
+        console.log('⚠️ No token found');
+      }
     }
     
     return config;
@@ -66,10 +75,20 @@ api.interceptors.response.use(
       // Handle 401 - Unauthorized (Token expired or invalid)
       if (status === 401) {
         console.warn('⚠️ Unauthorized - Token expired or invalid');
-        localStorage.removeItem('token');
         
-        // Redirect to login page
-        if (window.location.pathname !== '/login') {
+        // Clear all token variations
+        localStorage.removeItem('token');
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('yoraa_auth_token');
+        localStorage.removeItem('user');
+        localStorage.removeItem('userData');
+        localStorage.removeItem('yoraa_user');
+        
+        // Redirect to login page (avoid loop)
+        if (window.location.pathname !== '/login' && 
+            window.location.pathname !== '/signup' &&
+            !window.location.pathname.startsWith('/auth/')) {
+          console.log('🔄 Redirecting to login...');
           window.location.href = '/login';
         }
       }

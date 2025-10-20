@@ -11,10 +11,12 @@ import {
 } from '../firebase/FirebaseConfig';
 import { authAPI } from './apiEndpoints';
 import { setAuthToken, setUserData, removeAuthToken, removeUserData } from '../utils/auth';
+import { handlePostLogin, trackSessionDuration } from './sessionService';
 
 /**
  * Authentication Service
  * Combines Firebase Authentication with Backend API
+ * Integrated with Session Management
  */
 
 /**
@@ -60,6 +62,11 @@ export const registerWithEmail = async (userData) => {
     }
     if (response.data?.data?.user) {
       setUserData(response.data.data.user);
+    }
+
+    // 6. Handle session transition (transfer guest cart/wishlist)
+    if (response.data?.data?.token && response.data?.data?.user) {
+      await handlePostLogin(response.data.data.token, response.data.data.user);
     }
 
     return {
@@ -117,6 +124,11 @@ export const loginWithEmail = async (credentials) => {
       setUserData(response.data.data.user);
     }
 
+    // 5. Handle session transition (transfer guest cart/wishlist)
+    if (response.data?.data?.token && response.data?.data?.user) {
+      await handlePostLogin(response.data.data.token, response.data.data.user);
+    }
+
     return {
       success: true,
       user: response.data.data.user,
@@ -152,6 +164,11 @@ export const loginWithPhone = async (credentials) => {
     }
     if (response.data?.data?.user) {
       setUserData(response.data.data.user);
+    }
+
+    // Handle session transition (transfer guest cart/wishlist)
+    if (response.data?.data?.token && response.data?.data?.user) {
+      await handlePostLogin(response.data.data.token, response.data.data.user);
     }
 
     return {
@@ -253,17 +270,20 @@ export const signInWithApple = async () => {
  */
 export const logout = async () => {
   try {
-    // 1. Logout from backend
+    // 1. Track session duration before logout
+    await trackSessionDuration();
+
+    // 2. Logout from backend
     try {
       await authAPI.logout();
     } catch (error) {
       console.error('Backend logout error:', error);
     }
 
-    // 2. Sign out from Firebase
+    // 3. Sign out from Firebase
     await firebaseSignOut(auth);
 
-    // 3. Clear local storage
+    // 4. Clear local storage
     removeAuthToken();
     removeUserData();
 

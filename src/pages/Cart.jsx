@@ -1,51 +1,653 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { cartAPI, productAPI } from '../services/apiEndpoints';
 import cartpic from "../assets/cartpic.png"
-const Cart = () => {
-  const [items, setItems] = useState([
-    {
-      id: 1,
-      name: "Nike Dri-FIT ADV TechKnit Ultra",
-      subtitle: "Men's Short-Sleeve Running Top",
-      color: "Ashen Slate/Cobalt Bliss",
-      size: "L",
-      price: 3895.00,
-      quantity: 1,
-      image: "/api/placeholder/120/120"
-    },
-    {
-      id: 2,
-      name: "Nike Dri-FIT ADV TechKnit Ultra",
-      subtitle: "Men's Short-Sleeve Running Top", 
-      color: "Ashen Slate/Cobalt Bliss",
-      size: "L",
-      price: 3895.00,
-      quantity: 1,
-      image: "/api/placeholder/120/120"
-    }
-  ]);
 
-  const updateQuantity = (id, change) => {
-    setItems(items.map(item => 
-      item.id === id 
-        ? { ...item, quantity: Math.max(1, item.quantity + change) }
-        : item
-    ));
+// Suppress browser extension runtime errors
+if (typeof window !== 'undefined') {
+  const originalError = console.error;
+  console.error = (...args) => {
+    // Filter out extension-related errors
+    if (args[0]?.toString().includes('message channel closed') || 
+        args[0]?.toString().includes('runtime.lastError')) {
+      return; // Suppress these specific errors
+    }
+    originalError.apply(console, args);
+  };
+}
+
+const Cart = () => {
+  const navigate = useNavigate();
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch cart items from backend
+  const fetchCart = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      console.log('🛒 Fetching cart from backend...');
+      
+      // Check if user is authenticated or guest
+      const authToken = localStorage.getItem('authToken');
+      const sessionId = localStorage.getItem('cart_session_id');
+      
+      console.log('🔍 DEBUG - Auth Status:');
+      console.log('  - Auth Token:', authToken ? `EXISTS (${authToken.substring(0, 20)}...)` : 'NONE');
+      console.log('  - Session ID:', sessionId || 'NONE');
+      console.log('  - User Data:', localStorage.getItem('userData') ? 'EXISTS' : 'NONE');
+      
+      let response;
+      if (authToken) {
+        // Authenticated user - use /cart/user
+        console.log('👤 Fetching cart for authenticated user');
+        response = await cartAPI.get();
+      } else if (sessionId) {
+        // Guest user - use /cart/guest with sessionId
+        console.log('👥 Fetching cart for guest user with sessionId:', sessionId);
+        response = await cartAPI.get(sessionId);
+      } else {
+        // No auth and no session - empty cart
+        console.log('⚠️ No auth token or session ID - empty cart');
+        setItems([]);
+        setLoading(false);
+        return;
+      }
+      
+      console.log('✅ Cart API Response:', response);
+      console.log('✅ Response data:', response.data);
+      console.log('✅ Response data.data:', response.data.data);
+      console.log('✅ Response data.data type:', typeof response.data.data);
+      console.log('✅ Response data.data isArray:', Array.isArray(response.data.data));
+      
+      // Extract cart data from response - handle multiple response structures
+      let cartItems = [];
+      
+      if (response.data) {
+        // Check if items are directly in response.data
+        if (Array.isArray(response.data)) {
+          cartItems = response.data;
+        }
+        // Check if items are in response.data.data (backend standard format)
+        else if (response.data.data && Array.isArray(response.data.data)) {
+          cartItems = response.data.data;
+        }
+        // Check if items are in response.data.items
+        else if (response.data.items && Array.isArray(response.data.items)) {
+          cartItems = response.data.items;
+        }
+        // Check if items are in response.data.data.items
+        else if (response.data.data && response.data.data.items && Array.isArray(response.data.data.items)) {
+          cartItems = response.data.data.items;
+        }
+        // Check if items are in response.data.cart.items
+        else if (response.data.cart && response.data.cart.items && Array.isArray(response.data.cart.items)) {
+          cartItems = response.data.cart.items;
+        }
+      }
+      
+      console.log('📦 Cart items found:', cartItems);
+      
+      if (!cartItems || cartItems.length === 0) {
+        console.log('⚠️ No items in cart');
+        setItems([]);
+        setLoading(false);
+        return;
+      }
+      
+      // Transform backend data to component format
+      const transformedItems = cartItems.map(item => {
+        console.log('🔄 Transforming item:', item);
+        console.log('🔍 FULL ITEM STRUCTURE:', JSON.stringify(item, null, 2));
+        
+        // Handle different possible structures for item data
+        const productData = item.itemId || item.item || item.product || item;
+        
+        console.log('📦 Product Data Structure:', {
+          hasItemId: !!item.itemId,
+          hasItem: !!item.item,
+          hasProduct: !!item.product,
+          productDataKeys: Object.keys(productData),
+          productData: productData
+        });
+        
+        // ✅ FIX: Extract size and sku (not sizeId - it doesn't exist in schema)
+        const sizeString = typeof item.size === 'string' ? item.size : (item.size?.size || 'N/A');
+        const skuCode = item.sku || productData.sku || '';
+        
+        // ✅ ENHANCED FIX: Extract price with comprehensive fallback logic
+        let itemPrice = 0;
+        
+        // Log available sizes
+        console.log('📏 Available sizes:', productData.sizes);
+        console.log('📏 Looking for size:', sizeString);
+        
+        // PRIORITY 1: Try to use the price directly from cart item (backend should send this)
+        if (item.price && item.price > 0) {
+          itemPrice = item.price;
+          console.log('💰 Using cart item price:', itemPrice);
+        }
+        
+        // PRIORITY 2: Try to find size-specific pricing from the sizes array
+        else if (productData.sizes && Array.isArray(productData.sizes)) {
+          const sizeData = productData.sizes.find(s => 
+            s.size === sizeString || 
+            s.label === sizeString || 
+            s.value === sizeString
+          );
+          if (sizeData) {
+            console.log('✅ Found matching size data:', sizeData);
+            itemPrice = sizeData.pricing?.salePrice || 
+                       sizeData.pricing?.regularPrice || 
+                       sizeData.salePrice ||
+                       sizeData.regularPrice ||
+                       sizeData.price || 
+                       0;
+            console.log('💰 Found size-specific price:', itemPrice, 'for size:', sizeString);
+          } else {
+            console.log('❌ No matching size found in sizes array');
+          }
+        }
+        
+        // PRIORITY 3: Try product-level prices
+        if (!itemPrice) {
+          itemPrice = productData.sellingPrice || 
+                     productData.salePrice ||
+                     productData.regularPrice ||
+                     productData.price || 
+                     productData.mrp ||
+                     0;
+          console.log('💰 Using product-level price:', itemPrice);
+        }
+        
+        // PRIORITY 4: Check if there's a sizeId reference and get price from that
+        if (!itemPrice && item.sizeId) {
+          const sizeById = productData.sizes?.find(s => s._id === item.sizeId || s.id === item.sizeId);
+          if (sizeById) {
+            itemPrice = sizeById.pricing?.salePrice || 
+                       sizeById.pricing?.regularPrice || 
+                       sizeById.salePrice ||
+                       sizeById.regularPrice ||
+                       sizeById.price || 
+                       0;
+            console.log('💰 Found price by sizeId:', itemPrice);
+          }
+        }
+        
+        console.log('💵 FINAL PRICE SELECTED:', itemPrice);
+        
+        if (!itemPrice || itemPrice === 0) {
+          console.error('⚠️ WARNING: Price is 0 for item:', {
+            itemName: productData.productName || productData.name,
+            size: sizeString,
+            availableFields: Object.keys(item),
+            productDataFields: Object.keys(productData)
+          });
+        }
+        
+        console.log('📦 Final item data:', {
+          name: productData.productName || productData.name,
+          size: sizeString,
+          price: itemPrice,
+          quantity: item.quantity
+        });
+        
+        return {
+          id: item._id || item.id,
+          cartItemId: item._id || item.id, // Backend cart item ID for updates/deletes
+          itemId: productData._id || productData.id, // Product ID for API calls
+          size: sizeString, // ✅ Size string for display and API calls
+          sku: skuCode,     // ✅ SKU code for API calls
+          name: productData.productName || productData.name || 'Product',
+          subtitle: productData.shortDescription || productData.subtitle || '',
+          color: item.color || productData.color || productData.colors?.[0] || '',
+          price: itemPrice,
+          quantity: item.quantity || 1,
+          image: productData.images?.[0]?.url || productData.images?.[0] || productData.image || cartpic,
+          stock: productData.sizes?.find(s => s.size === sizeString)?.stock || productData.stock || 99,
+          availableSizes: productData.sizes || [] // Store all available sizes for size selector
+        };
+      });
+      
+      console.log('✅ Transformed cart items:', transformedItems);
+      
+      // ✅ CRITICAL FIX: If any items have 0 price, fetch full product details from /items API
+      const itemsWithZeroPrice = transformedItems.filter(item => !item.price || item.price === 0);
+      
+      if (itemsWithZeroPrice.length > 0) {
+        console.log('⚠️ Found items with zero price, fetching full product details...');
+        console.log('Items with zero price:', itemsWithZeroPrice.map(i => ({ id: i.itemId, name: i.name })));
+        
+        try {
+          // Get unique product IDs
+          const productIds = [...new Set(itemsWithZeroPrice.map(item => item.itemId))];
+          console.log('📦 Fetching products:', productIds);
+          
+          // Fetch full product details
+          const productResponse = await productAPI.bulkFetch(productIds);
+          console.log('✅ Product details fetched:', productResponse.data);
+          
+          const products = productResponse.data?.data || productResponse.data || [];
+          
+          // Update items with correct pricing
+          const updatedItems = transformedItems.map(item => {
+            if (!item.price || item.price === 0) {
+              // Find the full product data
+              const fullProduct = products.find(p => (p._id || p.id) === item.itemId);
+              
+              if (fullProduct) {
+                console.log('🔄 Updating price for:', item.name);
+                console.log('Full product data:', fullProduct);
+                
+                // Extract price from full product data
+                let correctPrice = 0;
+                
+                // Try size-specific pricing first
+                if (fullProduct.sizes && Array.isArray(fullProduct.sizes)) {
+                  const sizeData = fullProduct.sizes.find(s => 
+                    s.size === item.size || 
+                    s.label === item.size || 
+                    s.value === item.size
+                  );
+                  
+                  if (sizeData) {
+                    correctPrice = sizeData.pricing?.salePrice || 
+                                 sizeData.pricing?.regularPrice || 
+                                 sizeData.salePrice ||
+                                 sizeData.regularPrice ||
+                                 sizeData.price || 
+                                 0;
+                    console.log('💰 Found size-specific price from full product:', correctPrice);
+                  }
+                }
+                
+                // Fallback to product-level price
+                if (!correctPrice) {
+                  correctPrice = fullProduct.sellingPrice || 
+                               fullProduct.salePrice ||
+                               fullProduct.regularPrice ||
+                               fullProduct.price || 
+                               fullProduct.mrp ||
+                               0;
+                  console.log('💰 Using product-level price from full product:', correctPrice);
+                }
+                
+                return {
+                  ...item,
+                  price: correctPrice,
+                  // Also update product data for future reference
+                  availableSizes: fullProduct.sizes || item.availableSizes
+                };
+              }
+            }
+            return item;
+          });
+          
+          console.log('✅ Updated items with correct prices:', updatedItems);
+          setItems(updatedItems);
+        } catch (productErr) {
+          console.error('❌ Error fetching product details:', productErr);
+          // Still use the transformed items even if product fetch fails
+          setItems(transformedItems);
+        }
+      } else {
+        setItems(transformedItems);
+      }
+      
+    } catch (err) {
+      console.error('❌ Error fetching cart:', err);
+      console.error('❌ Error details:', err.response?.data);
+      setError(err.message || 'Failed to load cart');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch cart items from backend
+  useEffect(() => {
+    let isMounted = true; // Prevent state updates if component unmounts
+    
+    const loadCart = async () => {
+      if (!isMounted) return;
+      await fetchCart();
+    };
+
+    loadCart();
+    
+    // Cleanup function to prevent memory leaks
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const updateQuantity = async (cartItemId, change) => {
+    const item = items.find(i => i.cartItemId === cartItemId);
+    if (!item) {
+      console.error('❌ Item not found:', cartItemId);
+      return;
+    }
+
+    const newQuantity = Math.max(1, item.quantity + change);
+    
+    // No change needed
+    if (newQuantity === item.quantity) {
+      return;
+    }
+    
+    // Check stock limit
+    if (item.stock > 0 && newQuantity > item.stock) {
+      alert(`Only ${item.stock} items available in stock`);
+      return;
+    }
+    
+    // Store original items for rollback
+    const originalItems = [...items];
+    
+    try {
+      console.log('🔄 Updating quantity:', { 
+        cartItemId, 
+        itemId: item.itemId,
+        size: item.size,
+        sku: item.sku,
+        currentQuantity: item.quantity,
+        newQuantity 
+      });
+      
+      // Optimistic UI update
+      setItems(items.map(i => 
+        i.cartItemId === cartItemId 
+          ? { ...i, quantity: newQuantity }
+          : i
+      ));
+      
+      // Get session ID for guest users
+      const authToken = localStorage.getItem('authToken');
+      const sessionId = localStorage.getItem('cart_session_id');
+      
+      // ✅ FIX: Use size and sku instead of sizeId
+      const updateData = {
+        itemId: item.itemId, // Product ID
+        size: item.size,     // ✅ Size string
+        sku: item.sku,       // ✅ SKU code
+        quantity: newQuantity
+      };
+      
+      // Add sessionId for guest users
+      if (!authToken && sessionId) {
+        updateData.sessionId = sessionId;
+      }
+      
+      const response = await cartAPI.update(updateData);
+      
+      console.log('✅ Quantity updated successfully:', response);
+    } catch (err) {
+      console.error('❌ Error updating quantity:', err);
+      console.error('❌ Error details:', err.response?.data);
+      
+      // Revert to original state
+      setItems(originalItems);
+      
+      // Show user-friendly error message
+      const errorMsg = err.response?.data?.message || 'Failed to update quantity';
+      alert(`${errorMsg}. Please try again.`);
+    }
+  };
+
+  const removeItem = async (cartItemId) => {
+    const item = items.find(i => i.cartItemId === cartItemId);
+    if (!item) {
+      console.error('❌ Item not found:', cartItemId);
+      return;
+    }
+    
+    // Confirm deletion
+    if (!window.confirm(`Remove ${item.name} from cart?`)) {
+      return;
+    }
+    
+    // Store original items for rollback
+    const originalItems = [...items];
+    
+    try {
+      console.log('🗑️ Removing item:', {
+        cartItemId,
+        itemId: item.itemId,
+        size: item.size,
+        sku: item.sku,
+        name: item.name
+      });
+      
+      // Optimistic UI update
+      setItems(items.filter(i => i.cartItemId !== cartItemId));
+      
+      // Get session ID for guest users
+      const authToken = localStorage.getItem('authToken');
+      const sessionId = localStorage.getItem('cart_session_id');
+      
+      // ✅ FIX: Use size and sku instead of sizeId
+      const removeData = {
+        itemId: item.itemId, // Product ID
+        size: item.size,     // ✅ Size string
+        sku: item.sku        // ✅ SKU code
+      };
+      
+      // Add sessionId for guest users
+      if (!authToken && sessionId) {
+        removeData.sessionId = sessionId;
+      }
+      
+      const response = await cartAPI.remove(removeData);
+      
+      console.log('✅ Item removed successfully:', response);
+    } catch (err) {
+      console.error('❌ Error removing item:', err);
+      console.error('❌ Error details:', err.response?.data);
+      
+      // Revert to original state
+      setItems(originalItems);
+      
+      // Show user-friendly error message
+      const errorMsg = err.response?.data?.message || 'Failed to remove item';
+      alert(`${errorMsg}. Please try again.`);
+    }
+  };
+
+  const changeSize = async (cartItemId, newSize) => {
+    const item = items.find(i => i.cartItemId === cartItemId);
+    if (!item) {
+      console.error('❌ Item not found:', cartItemId);
+      return;
+    }
+
+    // Find the new size data to get price and sku
+    const sizeData = item.availableSizes.find(s => 
+      s.size === newSize || s.label === newSize || s.value === newSize
+    );
+    
+    if (!sizeData) {
+      console.error('❌ Size not found:', newSize);
+      return;
+    }
+
+    const newPrice = sizeData.pricing?.salePrice || sizeData.pricing?.regularPrice || sizeData.price || 0;
+    const newSku = sizeData.sku || item.sku;
+    const newStock = sizeData.quantity || sizeData.stock || 99;
+    
+    // Store original items for rollback
+    const originalItems = [...items];
+    
+    try {
+      console.log('🔄 Changing size:', { 
+        cartItemId, 
+        itemId: item.itemId,
+        oldSize: item.size,
+        newSize: newSize,
+        newSku: newSku,
+        newPrice: newPrice
+      });
+      
+      // Optimistic UI update
+      setItems(items.map(i => 
+        i.cartItemId === cartItemId 
+          ? { ...i, size: newSize, sku: newSku, price: newPrice, stock: newStock }
+          : i
+      ));
+      
+      // Get session ID for guest users
+      const authToken = localStorage.getItem('authToken');
+      const sessionId = localStorage.getItem('cart_session_id');
+      
+      // Update cart item with new size
+      const updateData = {
+        itemId: item.itemId,
+        size: newSize,
+        sku: newSku,
+        quantity: item.quantity
+      };
+      
+      // Add sessionId for guest users
+      if (!authToken && sessionId) {
+        updateData.sessionId = sessionId;
+      }
+      
+      const response = await cartAPI.update(updateData);
+      
+      console.log('✅ Size changed successfully:', response);
+      
+      // Refresh cart to get updated data from backend
+      await fetchCart();
+    } catch (err) {
+      console.error('❌ Error changing size:', err);
+      console.error('❌ Error details:', err.response?.data);
+      
+      // Revert to original state
+      setItems(originalItems);
+      
+      // Show user-friendly error message
+      const errorMsg = err.response?.data?.message || 'Failed to change size';
+      alert(`${errorMsg}. Please try again.`);
+    }
+  };
+
+  const handleCheckout = () => {
+    // Validate cart before proceeding
+    if (items.length === 0) {
+      alert('Your cart is empty');
+      return;
+    }
+
+    // ✅ FIX: Validate using size and sku instead of sizeId
+    const invalidItems = items.filter(item => !item.itemId || !item.size || !item.sku);
+    if (invalidItems.length > 0) {
+      console.error('❌ Invalid items in cart:', invalidItems);
+      alert('Some items in your cart are invalid. Please refresh the page.');
+      return;
+    }
+
+    // Check if any items are out of stock
+    const outOfStockItems = items.filter(item => item.stock === 0);
+    if (outOfStockItems.length > 0) {
+      const itemNames = outOfStockItems.map(i => i.name).join(', ');
+      alert(`The following items are out of stock: ${itemNames}. Please remove them to continue.`);
+      return;
+    }
+
+    console.log('✅ Proceeding to checkout with:', {
+      itemCount: items.length,
+      subtotal: subtotal
+    });
+
+    // Navigate to address page with cart data
+    navigate('/address', { 
+      state: { 
+        cartItems: items,
+        subtotal: subtotal
+      } 
+    });
   };
 
   const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="max-w-[1280px] mx-auto p-6">
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-gray-900 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading cart...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="max-w-[1280px] mx-auto p-6">
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center">
+            <p className="text-red-600 mb-4">Error: {error}</p>
+            <button 
+              onClick={() => window.location.reload()}
+              className="px-6 py-2 bg-black text-white rounded-full hover:bg-gray-800"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Empty cart state
+  if (items.length === 0) {
+    return (
+      <div className="max-w-[1280px] mx-auto p-6">
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center">
+            <p className="text-gray-600 mb-4">Your cart is empty</p>
+            <button 
+              onClick={() => window.location.href = '/'}
+              className="px-6 py-2 bg-black text-white rounded-full hover:bg-gray-800"
+            >
+              Continue Shopping
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-[1280] mx-auto p-6">
+    <div className="max-w-[1280px] mx-auto p-6">
+      {/* Cart Header */}
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-black">Shopping Cart</h1>
+        <p className="text-gray-600 mt-1">{totalItems} {totalItems === 1 ? 'item' : 'items'} in your cart</p>
+      </div>
+      
       <div className="rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)] bg-white">
         <div className="flex flex-col lg:flex-row">
           {/* Cart Items Section */}
-          <div className="flex-1 p-8">
-            {items.map((item, index) => (
-              <div key={item.id}>
+          <div className="flex-1 p-8">{items.map((item, index) => (
+              <div key={item.cartItemId}>
                 <div className="flex gap-6 py-3 ">
                   {/* Product Image */}
                   <div className="w-32 h-32 flex items-center justify-center overflow-hidden">
-                    <img className=' w-full' src={cartpic} alt="cartpic" />
+                    <img 
+                      className='w-full h-full object-cover' 
+                      src={item.image} 
+                      alt={item.name}
+                      onError={(e) => {
+                        e.target.onerror = null;
+                        e.target.src = cartpic;
+                      }}
+                    />
                   </div>
 
                   {/* Product Details */}
@@ -58,15 +660,51 @@ const Cart = () => {
                         <p className="text-[#757575] text-sm mb-1">
                           {item.subtitle}
                         </p>
-                        <p className="text-[#757575] text-sm mb-3">
-                          {item.color}
-                        </p>
+                        {item.color && (
+                          <p className="text-[#757575] text-sm mb-3">
+                            {item.color}
+                          </p>
+                        )}
                         <div className="flex items-center gap-4 text-sm text-[#757575]">
-                          <span>Size {item.size}</span>
+                          {/* Size Selector */}
+                          {item.availableSizes && item.availableSizes.length > 0 ? (
+                            <div className="flex items-center gap-2">
+                              <span>Size:</span>
+                              <select
+                                value={item.size}
+                                onChange={(e) => changeSize(item.cartItemId, e.target.value)}
+                                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-black"
+                              >
+                                {item.availableSizes.map((sizeData) => {
+                                  const sizeValue = sizeData.size || sizeData.label || sizeData.value;
+                                  const isInStock = sizeData.quantity > 0 || sizeData.stock > 0;
+                                  const sizePrice = sizeData.pricing?.salePrice || sizeData.pricing?.regularPrice || sizeData.price || 0;
+                                  
+                                  return (
+                                    <option 
+                                      key={sizeData.sku || sizeValue} 
+                                      value={sizeValue}
+                                      disabled={!isInStock}
+                                    >
+                                      {sizeValue} {sizePrice > 0 ? `(₹${sizePrice})` : ''} {!isInStock ? '(Out of stock)' : ''}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </div>
+                          ) : (
+                            <span>Size {item.size}</span>
+                          )}
+                          
+                          {item.stock > 0 && item.stock <= 5 && (
+                            <span className="text-orange-500">Only {item.stock} left!</span>
+                          )}
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-medium text-black mb-1">MRP: <span className=' font-inter'>₹ {item.price.toFixed(2)}</span> </p>
+                        <p className="text-sm font-medium text-black mb-1">
+                          MRP: <span className='font-inter'>₹ {(item.price || 0).toFixed(2)}</span>
+                        </p>
                       </div>
                     </div>
 
@@ -79,12 +717,25 @@ const Cart = () => {
   <div className="flex items-center gap-3">
     {/* Trash Button */}
     <button 
-      onClick={() => updateQuantity(item.id, -1)}
+      onClick={() => removeItem(item.cartItemId)}
       className="w-10 h-10 border border-gray-300 rounded-xl flex items-center justify-center hover:bg-gray-50"
+      title="Remove from cart"
     >
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
         <path d="M2.25 4.5H3.75H15.75" stroke="black" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
         <path d="M14.25 4.5V15C14.25 15.3978 14.092 15.7794 13.8107 16.0607C13.5294 16.342 13.1478 16.5 12.75 16.5H5.25C4.85218 16.5 4.47064 16.342 4.18934 16.0607C3.90804 15.7794 3.75 15.3978 3.75 15V4.5M6 4.5V3C6 2.60218 6.15804 2.22064 6.43934 1.93934C6.72064 1.65804 7.10218 1.5 7.5 1.5H10.5C10.8978 1.5 11.2794 1.65804 11.5607 1.93934C11.842 2.22064 12 2.60218 12 3V4.5" stroke="black" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </button>
+
+    {/* Minus Button */}
+    <button 
+      onClick={() => updateQuantity(item.cartItemId, -1)}
+      disabled={item.quantity <= 1}
+      className="w-10 h-10 border border-gray-300 rounded-xl flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+      title="Decrease quantity"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <path d="M3.75 9H14.25" stroke="black" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
     </button>
 
@@ -95,8 +746,10 @@ const Cart = () => {
 
     {/* Plus Button */}
     <button 
-      onClick={() => updateQuantity(item.id, 1)}
-      className="w-10 h-10 border border-gray-300 rounded-xl flex items-center justify-center hover:bg-gray-50"
+      onClick={() => updateQuantity(item.cartItemId, 1)}
+      disabled={item.stock > 0 && item.quantity >= item.stock}
+      className="w-10 h-10 border border-gray-300 rounded-xl flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+      title="Increase quantity"
     >
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
         <path d="M9 3.75V14.25" stroke="black" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -144,7 +797,10 @@ const Cart = () => {
               </div>
             </div>
 
-            <button className="w-full bg-black text-white py-3 rounded-full font-medium text-sm hover:bg-gray-800 transition-colors">
+            <button 
+              onClick={handleCheckout}
+              className="w-full bg-black text-white py-3 rounded-full font-medium text-sm hover:bg-gray-800 transition-colors"
+            >
               Checkout
             </button>
           </div>

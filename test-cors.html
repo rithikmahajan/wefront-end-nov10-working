@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backend CORS Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-left: 4px solid #2196F3;
+            border-radius: 5px;
+        }
+        .status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .status.pending {
+            background: #FFC107;
+            color: #000;
+        }
+        .status.success {
+            background: #4CAF50;
+            color: white;
+        }
+        .status.error {
+            background: #f44336;
+            color: white;
+        }
+        button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #1976D2;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+        }
+        .success-msg {
+            color: #4CAF50;
+        }
+        .error-msg {
+            color: #f44336;
+        }
+        .info {
+            background: #E3F2FD;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border-left: 4px solid #2196F3;
+        }
+        .code-block {
+            background: #263238;
+            color: #aed581;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Backend CORS Configuration Test</h1>
+        
+        <div class="info">
+            <strong>📋 Purpose:</strong> This page tests if your backend CORS is properly configured to accept requests from <code>http://localhost:5173</code>
+        </div>
+
+        <div class="test-section">
+            <h2>Backend Status: <span id="backend-status" class="status pending">Testing...</span></h2>
+            <p><strong>Backend URL:</strong> <code>http://localhost:8001</code></p>
+            <p><strong>Frontend Origin:</strong> <code>http://localhost:5173</code></p>
+        </div>
+
+        <div class="test-section">
+            <h3>🧪 Available Tests</h3>
+            <button onclick="testCategories()">Test GET /categories</button>
+            <button onclick="testSubcategories()">Test GET /subcategories</button>
+            <button onclick="testWishlist()">Test GET /wishlist</button>
+            <button onclick="testAllEndpoints()">Test All Endpoints</button>
+            <button onclick="clearResults()">Clear Results</button>
+        </div>
+
+        <div id="results"></div>
+
+        <div class="info" style="margin-top: 30px;">
+            <h3>✅ What Success Looks Like:</h3>
+            <ul>
+                <li>Status should show <strong class="success-msg">✅ CORS Configured</strong></li>
+                <li>API responses should return data (not CORS errors)</li>
+                <li>Console should be free of red CORS errors</li>
+            </ul>
+        </div>
+
+        <div class="info">
+            <h3>❌ If Tests Fail:</h3>
+            <ol>
+                <li>Make sure backend server is running on <code>http://localhost:8001</code></li>
+                <li>Share <strong>BACKEND_CORS_FIX.md</strong> with your backend team</li>
+                <li>Backend must add <code>http://localhost:5173</code> to allowed CORS origins</li>
+                <li>Restart the backend server after making changes</li>
+            </ol>
+        </div>
+
+        <div class="test-section">
+            <h3>📖 Backend Fix Example</h3>
+            <p>The backend needs to update CORS configuration like this:</p>
+            <div class="code-block">
+const cors = require('cors');
+
+app.use(cors({
+  origin: [
+    'http://localhost:3001',
+    'http://localhost:5173',  // Add this line
+    'http://localhost:3000'
+  ],
+  credentials: true
+}));
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8001/api';
+        let testResults = [];
+
+        // Test backend connectivity
+        async function testBackendConnection() {
+            const statusEl = document.getElementById('backend-status');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/categories`);
+                
+                if (response.ok) {
+                    statusEl.textContent = '✅ CORS Configured';
+                    statusEl.className = 'status success';
+                    return true;
+                } else {
+                    statusEl.textContent = '⚠️ Backend Responding (Check CORS)';
+                    statusEl.className = 'status error';
+                    return false;
+                }
+            } catch (error) {
+                if (error.message.includes('CORS')) {
+                    statusEl.textContent = '❌ CORS Not Configured';
+                    statusEl.className = 'status error';
+                } else {
+                    statusEl.textContent = '❌ Backend Not Running';
+                    statusEl.className = 'status error';
+                }
+                return false;
+            }
+        }
+
+        // Test Categories endpoint
+        async function testCategories() {
+            await testEndpoint('/categories', 'Categories');
+        }
+
+        // Test Subcategories endpoint
+        async function testSubcategories() {
+            await testEndpoint('/subcategories', 'Subcategories');
+        }
+
+        // Test Wishlist endpoint
+        async function testWishlist() {
+            await testEndpoint('/wishlist', 'Wishlist');
+        }
+
+        // Generic endpoint tester
+        async function testEndpoint(endpoint, name) {
+            const resultsDiv = document.getElementById('results');
+            const testDiv = document.createElement('div');
+            testDiv.className = 'test-section';
+            testDiv.innerHTML = `<h3>Testing ${name}...</h3>`;
+            resultsDiv.appendChild(testDiv);
+
+            try {
+                const startTime = Date.now();
+                const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const endTime = Date.now();
+                const duration = endTime - startTime;
+
+                const data = await response.json();
+
+                testDiv.innerHTML = `
+                    <h3>✅ ${name} Test - SUCCESS</h3>
+                    <p><strong>Endpoint:</strong> <code>GET ${endpoint}</code></p>
+                    <p><strong>Status:</strong> ${response.status} ${response.statusText}</p>
+                    <p><strong>Duration:</strong> ${duration}ms</p>
+                    <div class="result success-msg">
+                        <strong>Response Data:</strong>
+                        ${JSON.stringify(data, null, 2)}
+                    </div>
+                `;
+
+                testResults.push({ endpoint, name, success: true, duration, data });
+                
+            } catch (error) {
+                const isCorsError = error.message.includes('CORS') || 
+                                   error.message.includes('NetworkError') ||
+                                   error.message.includes('Failed to fetch');
+                
+                testDiv.innerHTML = `
+                    <h3>❌ ${name} Test - FAILED</h3>
+                    <p><strong>Endpoint:</strong> <code>GET ${endpoint}</code></p>
+                    <div class="result error-msg">
+                        <strong>Error:</strong> ${error.message}
+                        
+                        ${isCorsError ? `
+                        <hr>
+                        <strong>🔧 CORS Issue Detected!</strong>
+                        
+                        The backend is not allowing requests from http://localhost:5173
+                        
+                        <strong>Solution:</strong>
+                        1. Open BACKEND_CORS_FIX.md
+                        2. Share with backend team
+                        3. Backend must add http://localhost:5173 to CORS origins
+                        4. Restart backend server
+                        ` : ''}
+                    </div>
+                `;
+
+                testResults.push({ endpoint, name, success: false, error: error.message });
+            }
+
+            // Scroll to bottom
+            window.scrollTo(0, document.body.scrollHeight);
+        }
+
+        // Test all endpoints
+        async function testAllEndpoints() {
+            testResults = [];
+            document.getElementById('results').innerHTML = '';
+            
+            await testCategories();
+            await testSubcategories();
+            await testWishlist();
+            
+            // Show summary
+            const resultsDiv = document.getElementById('results');
+            const successCount = testResults.filter(r => r.success).length;
+            const totalCount = testResults.length;
+            
+            const summaryDiv = document.createElement('div');
+            summaryDiv.className = 'test-section';
+            summaryDiv.innerHTML = `
+                <h2>📊 Test Summary</h2>
+                <p><strong>Passed:</strong> ${successCount} / ${totalCount}</p>
+                ${successCount === totalCount 
+                    ? '<p class="success-msg">✅ All tests passed! CORS is properly configured.</p>'
+                    : '<p class="error-msg">❌ Some tests failed. Please check BACKEND_CORS_FIX.md</p>'
+                }
+            `;
+            resultsDiv.appendChild(summaryDiv);
+        }
+
+        // Clear results
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            testResults = [];
+        }
+
+        // Test on page load
+        window.addEventListener('load', () => {
+            testBackendConnection();
+        });
+
+        // Retest every 5 seconds
+        setInterval(testBackendConnection, 5000);
+    </script>
+</body>
+</html>

@@ -1,8 +1,126 @@
-import React from "react";
+import { useState } from "react";
+import PropTypes from "prop-types";
+import { useNavigate } from "react-router-dom";
 import ToolTip from "./Tooltip";
+import { wishlistAPI, cartAPI } from "../services/apiEndpoints";
 
+const Card = ({ source, product }) => {
+  const navigate = useNavigate();
+  const [isAddingToWishlist, setIsAddingToWishlist] = useState(false);
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
 
-const Card = ({ source }) => {
+  // Handle add to wishlist
+  const handleAddToWishlist = async (e) => {
+    e.stopPropagation();
+    
+    if (!product || !product._id) {
+      console.warn('Product data is missing');
+      return;
+    }
+
+    try {
+      setIsAddingToWishlist(true);
+      console.log('➕ Adding to wishlist:', { itemId: product._id, product });
+      
+      const response = await wishlistAPI.add({ itemId: product._id });
+      
+      console.log('✅ Wishlist add response:', response);
+      console.log('✅ Response.data:', response.data);
+      
+      // Dispatch custom event to notify Wishlist page
+      window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+      
+      alert('✅ Added to wishlist!');
+    } catch (err) {
+      console.error('❌ Error adding to wishlist:', err);
+      console.error('❌ Error response:', err.response?.data);
+      
+      if (err.response?.status === 401) {
+        alert('Please login to add items to wishlist');
+        navigate('/login');
+      } else if (err.response?.status === 409) {
+        // Item already in wishlist
+        alert('Item is already in your wishlist');
+      } else {
+        const errorMsg = err.response?.data?.message || 'Failed to add to wishlist. Please try again.';
+        alert(errorMsg);
+      }
+    } finally {
+      setIsAddingToWishlist(false);
+    }
+  };
+
+  // Handle add to cart
+  const handleAddToCart = async (e) => {
+    e.stopPropagation();
+    
+    if (!product || !product._id) {
+      console.warn('Product data is missing');
+      return;
+    }
+
+    // Check if product has sizes
+    if (!product.sizes || product.sizes.length === 0) {
+      alert('⚠️ Please select a size from product details page');
+      navigate(`/products/${product._id}`);
+      return;
+    }
+
+    try {
+      setIsAddingToCart(true);
+      
+      // Get or create guest session ID
+      let sessionId = localStorage.getItem('cart_session_id');
+      const authToken = localStorage.getItem('authToken');
+      
+      if (!authToken && !sessionId) {
+        sessionId = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        localStorage.setItem('cart_session_id', sessionId);
+      }
+      
+      // Use the first available size as default
+      const defaultSize = product.sizes[0];
+      
+      // ✅ FIX: Use size and sku instead of sizeId
+      const addData = {
+        itemId: product._id,
+        size: defaultSize.size,    // ✅ Size string
+        sku: defaultSize.sku,      // ✅ SKU code
+        quantity: 1
+      };
+      
+      // Add sessionId for guest users
+      if (!authToken && sessionId) {
+        addData.sessionId = sessionId;
+      }
+      
+      await cartAPI.add(addData);
+      
+      alert('✅ Added to cart!');
+    } catch (err) {
+      console.error('❌ Error adding to cart:', err);
+      if (err.response?.status === 401) {
+        alert('Please login to add items to cart');
+        navigate('/login');
+      } else if (err.response?.status === 400) {
+        const errorMsg = err.response?.data?.message || 'Invalid size or insufficient stock';
+        alert(`⚠️ ${errorMsg}\n\nPlease go to product page to select a different size.`);
+      } else {
+        alert('Failed to add to cart. Please try again.');
+      }
+    } finally {
+      setIsAddingToCart(false);
+    }
+  };
+
+  // Handle quick view
+  const handleQuickView = (e) => {
+    e.stopPropagation();
+    if (product && product._id) {
+      navigate(`/products/${product._id}`);
+    }
+  };
+
   return (
     <div>
       <div className="w-[330px] mb-2 relative group">
@@ -12,7 +130,11 @@ const Card = ({ source }) => {
         <div className="flex flex-col items-center gap-4 top-4 right-3 absolute transition-all duration-500 opacity-0 translate-x-5 group-hover:opacity-100 group-hover:translate-x-0">
           <div className="relative">
             <ToolTip tooltip="Add to wishlist" leftClass="-left-[135px]">
-              <button className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100">
+              <button 
+                onClick={handleAddToWishlist}
+                disabled={isAddingToWishlist}
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100 disabled:opacity-50"
+              >
               <svg
                 width="22"
                 height="17"
@@ -31,7 +153,10 @@ const Card = ({ source }) => {
           
           <div className="relative">
             <ToolTip tooltip="Quick view" leftClass="-left-[112px]">
-              <button className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100">
+              <button 
+                onClick={handleQuickView}
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100"
+              >
               <svg
                 width="15"
                 height="12"
@@ -50,7 +175,11 @@ const Card = ({ source }) => {
           
           <div className="relative">
             <ToolTip tooltip="ADD TO BAG" leftClass="-left-[118px]">
-              <button className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100">
+              <button 
+                onClick={handleAddToCart}
+                disabled={isAddingToCart}
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100 disabled:opacity-50"
+              >
               <svg
                 width="22"
                 height="17"
@@ -81,7 +210,11 @@ const Card = ({ source }) => {
         <div className="flex flex-col items-center gap-4 bottom-4 right-3 absolute ">
           <div className="relative">
             
-              <button className="flex justify-center items-center bg-white rounded-full w-10 h-10 ">
+              <button 
+                onClick={handleAddToWishlist}
+                disabled={isAddingToWishlist}
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 disabled:opacity-50"
+              >
               <svg
                 width="22"
                 height="17"
@@ -100,7 +233,10 @@ const Card = ({ source }) => {
           
           <div className="relative">
            
-              <button className="flex justify-center items-center bg-white rounded-full w-10 h-10 ">
+              <button 
+                onClick={handleQuickView}
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 "
+              >
               <svg
                 width="15"
                 height="12"
@@ -119,7 +255,11 @@ const Card = ({ source }) => {
           
           <div className="relative">
            
-              <button className="flex justify-center items-center bg-white rounded-full w-10 h-10 ">
+              <button 
+                onClick={handleAddToCart}
+                disabled={isAddingToCart}
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 disabled:opacity-50"
+              >
               <svg
                 width="22"
                 height="17"
@@ -156,6 +296,22 @@ const Card = ({ source }) => {
   );
 };
 
+Card.propTypes = {
+  source: PropTypes.string,
+  product: PropTypes.shape({
+    _id: PropTypes.string,
+    sizes: PropTypes.arrayOf(
+      PropTypes.shape({
+        _id: PropTypes.string,
+        size: PropTypes.string,
+        sku: PropTypes.string,
+        stock: PropTypes.number,
+        regularPrice: PropTypes.number,
+        salePrice: PropTypes.number,
+      })
+    ),
+  }),
+};
 
 export default Card;
 

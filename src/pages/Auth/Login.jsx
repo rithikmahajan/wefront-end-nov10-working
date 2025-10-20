@@ -2,7 +2,7 @@ import { useState } from "react";
 import eyeLogo from "../../assets/eye.png";
 import googleLogo from "../../assets/google.png";
 import appleLogo from "../../assets/apple.png";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useLocation } from "react-router";
 import { loginWithEmail, signInWithGoogle, signInWithApple } from "../../services/authService";
 import { handleApiError } from "../../services/api";
 
@@ -19,6 +19,11 @@ const Login = () => {
   });
 
   const navigate = useNavigate();
+  const location = useLocation();
+  
+  // Get return path and checkout data from navigation state
+  const from = location.state?.from || "/";
+  const checkoutData = location.state?.checkoutData;
 
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
@@ -54,8 +59,26 @@ const Login = () => {
 
       console.log("Login successful:", result);
       
-      // Navigate to home page
-      navigate("/");
+      // Navigate back to checkout if coming from there, otherwise go home
+      if (from === '/address' && checkoutData) {
+        console.log('✅ Redirecting back to checkout with saved data');
+        
+        // Trigger payment processing immediately after redirect
+        const shouldProceedToPayment = location.state?.proceedToPayment || false;
+        
+        navigate('/address', {
+          state: {
+            cartItems: checkoutData.cartItems,
+            subtotal: checkoutData.subtotal,
+            savedFormData: checkoutData.formData,
+            savedPromo: checkoutData.selectedPromo,
+            savedDiscount: checkoutData.discount,
+            autoSubmit: shouldProceedToPayment // Flag to auto-submit the order
+          }
+        });
+      } else {
+        navigate(from);
+      }
     } catch (err) {
       console.error("Login error:", err);
       setError(err.message || "Login failed. Please check your credentials.");
@@ -72,8 +95,25 @@ const Login = () => {
       const result = await signInWithGoogle();
       console.log("Google sign-in successful:", result);
       
-      // Navigate to home page
-      navigate("/");
+      // Navigate back to checkout if coming from there, otherwise go home
+      if (from === '/address' && checkoutData) {
+        console.log('✅ Redirecting back to checkout with saved data');
+        
+        const shouldProceedToPayment = location.state?.proceedToPayment || false;
+        
+        navigate('/address', {
+          state: {
+            cartItems: checkoutData.cartItems,
+            subtotal: checkoutData.subtotal,
+            savedFormData: checkoutData.formData,
+            savedPromo: checkoutData.selectedPromo,
+            savedDiscount: checkoutData.discount,
+            autoSubmit: shouldProceedToPayment
+          }
+        });
+      } else {
+        navigate(from);
+      }
     } catch (err) {
       console.error("Google sign-in error:", err);
       setError(err.message || "Google sign-in failed");
@@ -90,8 +130,25 @@ const Login = () => {
       const result = await signInWithApple();
       console.log("Apple sign-in successful:", result);
       
-      // Navigate to home page
-      navigate("/");
+      // Navigate back to checkout if coming from there, otherwise go home
+      if (from === '/address' && checkoutData) {
+        console.log('✅ Redirecting back to checkout with saved data');
+        
+        const shouldProceedToPayment = location.state?.proceedToPayment || false;
+        
+        navigate('/address', {
+          state: {
+            cartItems: checkoutData.cartItems,
+            subtotal: checkoutData.subtotal,
+            savedFormData: checkoutData.formData,
+            savedPromo: checkoutData.selectedPromo,
+            savedDiscount: checkoutData.discount,
+            autoSubmit: shouldProceedToPayment
+          }
+        });
+      } else {
+        navigate(from);
+      }
     } catch (err) {
       console.error("Apple sign-in error:", err);
       setError(err.message || "Apple sign-in failed");
@@ -103,7 +160,7 @@ const Login = () => {
   return (
     <div className="w-full min-h-screen flex justify-center items-center bg-gray-100 py-16">
       <div className="w-2/6 rounded-xl bg-white shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)] p-6">
-      <p className=" font-light text-end text-sm">SKIP</p>
+      <p className=" font-light text-end text-sm cursor-pointer hover:text-gray-600" onClick={() => navigate("/")}>SKIP</p>
         
         <h1 className=" font-bold text-2xl text-center my-4">Log into your account</h1>
 

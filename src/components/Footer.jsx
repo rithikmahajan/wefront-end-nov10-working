@@ -1,266 +1,225 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
+import indiaFlag from "../assets/india.png";
 
 const Footer = () => {
-  const [isShow, setIsShow] = useState({
-    social: false,
-    brand: false,
-    cservices: false,
+  const [selectedLanguage] = useState("English (United kingdom)");
+  const [selectedCountry] = useState("India (USD $)");
+  const [shoppingPreferences, setShoppingPreferences] = useState({
+    women: false,
+    men: false
   });
+  const [additionalPreferences, setAdditionalPreferences] = useState({
+    mens: false,
+    women: false,
+    boy: false,
+    girls: false
+  });
+  const [email, setEmail] = useState("");
 
   return (
-    <>
-      {/* "Mobile Footer" */}
-      <div className=" sm:hidden block">
-        <div className=" flex flex-col my-8 mx-4 bg-black rounded-xl">
-          <div className=" flex flex-col text-white font-light px-3 py-2  gap-4">
-            <div
-              onClick={() =>
-                setIsShow((prev) => ({ ...prev, social: !prev.social }))
-              }
-              className=" flex justify-between cursor-pointer items-center"
-            >
-              <h3 className=" text-sm">SOCIAL</h3>
-              <div>
-                <svg
-                  width="46"
-                  height="46"
-                  viewBox="0 0 46 46"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    x="22.24"
-                    y="28.8521"
-                    width="12"
-                    height="1"
-                    transform="rotate(-90 22.24 28.8521)"
-                    fill="white"
-                  />
-                  <rect
-                    x="16.74"
-                    y="23.3521"
-                    width="1"
-                    height="12"
-                    transform="rotate(-90 16.74 23.3521)"
-                    fill="white"
-                  />
-                </svg>
-              </div>
-            </div>
-            {isShow.social && (
-              <Link
-                className=" text-xs text-[#999]"
-                to="mailto:contact@yoraa.in"
+    <div className="max-w-[1920px] mx-auto px-4 sm:px-8 my-6">
+      <div className="bg-black rounded-2xl p-6 sm:p-10 text-white">
+      {/* Language and Region Section */}
+      <div className="mb-6">
+        <h2 className="text-[20px] font-normal mb-2">Language and region</h2>
+        <p className="text-[12px] text-gray-300 mb-4 leading-tight">
+          Choose the language you&apos;d like to browse the app in
+        </p>
+        
+        <div className="flex items-center gap-3 mb-4">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="9" stroke="white" strokeWidth="1.5"/>
+            <path d="M12 3C12 3 8 7 8 12C8 17 12 21 12 21" stroke="white" strokeWidth="1.5"/>
+            <path d="M12 3C12 3 16 7 16 12C16 17 12 21 12 21" stroke="white" strokeWidth="1.5"/>
+            <path d="M3 12H21" stroke="white" strokeWidth="1.5"/>
+            <path d="M5 8H19" stroke="white" strokeWidth="1.5"/>
+            <path d="M5 16H19" stroke="white" strokeWidth="1.5"/>
+          </svg>
+          <span className="text-[15px] font-medium">{selectedLanguage}</span>
+        </div>
+
+        <hr className="border-gray-200 border-t mb-4" />
+
+        <p className="text-[11px] text-gray-300 mb-3 leading-tight max-w-[646px]">
+          Choose a country or region. This affects the country you are billed in, availability of items, price and delivery options.
+        </p>
+
+        <div className="flex items-center gap-3">
+          <img src={indiaFlag} alt="India" className="w-5 h-4" />
+          <span className="text-[15px] font-medium text-white">{selectedCountry}</span>
+        </div>
+      </div>
+
+      <hr className="border-white border-t mb-6" />
+
+      {/* Shopping Preferences and Additional Preferences */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        {/* Shopping Preferences */}
+        <div>
+          <h2 className="text-[20px] font-normal mb-4">My shopping preferences</h2>
+          <div className="flex items-center gap-6">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <div 
+                onClick={() => setShoppingPreferences({...shoppingPreferences, women: !shoppingPreferences.women})}
+                className="w-[13px] h-[13px] rounded-full border border-white flex items-center justify-center cursor-pointer"
               >
-                contact@yoraa.in
-              </Link>
-            )}
-            <hr className="h-px  mr-3 bg-white  " />
-          </div>
-
-          <div className=" flex flex-col text-white font-light p-3 gap-4">
-            <div
-              onClick={() =>
-                setIsShow((prev) => ({ ...prev, brand: !prev.brand }))
-              }
-              className=" flex justify-between cursor-pointer items-center"
-            >
-              <h3 className=" text-sm">BRAND</h3>
-              <div>
-                <svg
-                  width="46"
-                  height="46"
-                  viewBox="0 0 46 46"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    x="22.24"
-                    y="28.8521"
-                    width="12"
-                    height="1"
-                    transform="rotate(-90 22.24 28.8521)"
-                    fill="white"
-                  />
-                  <rect
-                    x="16.74"
-                    y="23.3521"
-                    width="1"
-                    height="12"
-                    transform="rotate(-90 16.74 23.3521)"
-                    fill="white"
-                  />
-                </svg>
+                {shoppingPreferences.women && <div className="w-2 h-2 bg-white rounded-full"></div>}
               </div>
-            </div>
-            {isShow.brand && (
-              <ul className=" flex flex-col gap-3 text-xs text-[#999]">
-                <Link to="/about-us">
-                  <li>About Us</li>
-                </Link>
-                <Link to="/contact-us">
-                  <li>Contact Us</li>
-                </Link>
-
-                <Link to="https://yoraa.app/">
-                  <li>Terms & Conditions</li>
-                </Link>
-                <Link to="https://www.yoraa.co/">
-                  <li>Privacy Policy</li>
-                </Link>
-              </ul>
-            )}
-            <hr className="h-px  mr-3 bg-white  " />
-          </div>
-
-          <div className=" flex flex-col text-white font-light p-3 gap-4">
-            <div
-              onClick={() =>
-                setIsShow((prev) => ({ ...prev, cservices: !prev.cservices }))
-              }
-              className=" flex justify-between cursor-pointer items-center"
-            >
-              <h3 className=" text-sm">CLIENT SERVICES</h3>
-              <div>
-                <svg
-                  width="46"
-                  height="46"
-                  viewBox="0 0 46 46"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    x="22.24"
-                    y="28.8521"
-                    width="12"
-                    height="1"
-                    transform="rotate(-90 22.24 28.8521)"
-                    fill="white"
-                  />
-                  <rect
-                    x="16.74"
-                    y="23.3521"
-                    width="1"
-                    height="12"
-                    transform="rotate(-90 16.74 23.3521)"
-                    fill="white"
-                  />
-                </svg>
+              <span className="text-[15px] font-medium">Women</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <div 
+                onClick={() => setShoppingPreferences({...shoppingPreferences, men: !shoppingPreferences.men})}
+                className="w-[13px] h-[13px] rounded-full border border-white flex items-center justify-center cursor-pointer"
+              >
+                {shoppingPreferences.men && <div className="w-2 h-2 bg-white rounded-full"></div>}
               </div>
-            </div>
-            {isShow.cservices && (
-              <ul className=" flex flex-col gap-3 text-xs text-[#999] ">
-                <Link to="/refund-cancel">
-                  <li>Refund And Cancel Policy</li>
-                </Link>
-                <li>Payment Policy</li>
-
-                <Link to="/shipping-and-delivery">
-                  <li>Shipping And Delivery Policy</li>
-                </Link>
-                <li>FAQs</li>
-                <li>Track Order</li>
-                <li>Exchange & Returns</li>
-                <Link to="/remove-account">
-                  <li>Delete Account</li>
-                </Link>
-              </ul>
-            )}
-            <hr className="h-px  mr-3 bg-white  " />
+              <span className="text-[15px] font-medium">Men</span>
+            </label>
           </div>
-          <div>
-            <p className=" py-4 text-white w-full font-light text-center text-xs">
-              © 2025 YORA. All rights reserved.
-            </p>
+        </div>
+
+        {/* Additional Preferences */}
+        <div>
+          <h2 className="text-[20px] font-normal mb-4">Additional preferences</h2>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input 
+                type="checkbox"
+                checked={additionalPreferences.mens}
+                onChange={(e) => setAdditionalPreferences({...additionalPreferences, mens: e.target.checked})}
+                className="w-5 h-5 border border-[#bcbcbc] rounded bg-black accent-white"
+              />
+              <span className="text-[15px] font-medium">Mens</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input 
+                type="checkbox"
+                checked={additionalPreferences.women}
+                onChange={(e) => setAdditionalPreferences({...additionalPreferences, women: e.target.checked})}
+                className="w-5 h-5 border border-[#bcbcbc] rounded bg-black accent-white"
+              />
+              <span className="text-[15px] font-medium">Women</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input 
+                type="checkbox"
+                checked={additionalPreferences.boy}
+                onChange={(e) => setAdditionalPreferences({...additionalPreferences, boy: e.target.checked})}
+                className="w-5 h-5 border border-[#bcbcbc] rounded bg-black accent-white"
+              />
+              <span className="text-[15px] font-medium">Boy</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input 
+                type="checkbox"
+                checked={additionalPreferences.girls}
+                onChange={(e) => setAdditionalPreferences({...additionalPreferences, girls: e.target.checked})}
+                className="w-5 h-5 border border-[#bcbcbc] rounded bg-black accent-white"
+              />
+              <span className="text-[15px] font-medium">Girls</span>
+            </label>
           </div>
         </div>
       </div>
 
-      {/* "Large Screen Footer" */}
-      <div className=" hidden sm:block">
-        <div className=" grid sm:grid-cols-3  mx-7 my-8 bg-black  rounded-l-2xl rounded-r-2xl">
-          <div className=" min-h-64  col-span-1 rounded-l-2xl">
-            <div className=" flex flex-col text-white font-light ml-6 mt-8 gap-4">
-              <div>
-                <svg xmlns="http://www.w3.org/2000/svg" width="115" height="25" viewBox="0 0 115 25" fill="none">
-  <path d="M0.201172 0C0.201172 0 1.10157 0.587271 2.90627 3.29545C4.71097 6.00362 8.94672 13.2529 8.94672 13.2529V19.6979C8.94672 19.6979 8.71184 22.9559 7.88974 24.3287H12.9867C12.9867 24.3287 12.0864 21.7851 12.0472 19.9186V13.1818C12.0472 13.1818 17.9115 2.66703 18.5261 1.59349C19.1446 0.52368 19.908 0 19.908 0H14.9676C14.9676 0 15.0576 1.23439 14.9089 1.86655C14.7601 2.4987 10.497 10.2978 10.497 10.2978C10.497 10.2978 5.90888 2.22564 5.73271 1.45508C5.55655 0.684526 5.76403 0 5.76403 0H0.205087H0.201172Z" fill="white"/>
-  <path d="M114.525 24.3287C114.525 24.3287 112.877 22.6829 112.024 21.1417C111.198 19.653 102.495 1.24561 101.935 0.0598492V0.0411462C101.935 0.0411462 101.935 0.0448867 101.932 0.0523678C101.932 0.0448867 101.932 0.0486274 101.928 0.0411462V0.0598492C101.368 1.24561 91.9998 19.653 91.1738 21.1417C90.751 21.9011 90.1364 22.6866 89.6235 23.2888C89.1068 22.6866 88.4922 21.9011 88.0733 21.1417C87.2473 19.653 78.5448 1.24561 77.985 0.0598492V0.0411462C77.985 0.0411462 77.985 0.0448867 77.9811 0.0523678C77.9811 0.0448867 77.9811 0.0486274 77.9772 0.0411462V0.0598492C77.4174 1.24561 68.0494 19.653 67.2233 21.1417C66.8084 21.8899 66.2094 22.6604 65.6966 23.2589C64.8275 22.4996 63.5905 21.2727 62.0911 19.3687C59.0337 15.4897 58.0119 13.4736 58.0119 13.4736C58.0119 13.4736 63.3047 11.9399 63.2264 6.59089C63.1481 1.04362 55.5417 0 55.5417 0H48.9141C48.9141 0 50.0024 1.34661 50.0024 2.7194V19.7166C50.0024 19.7166 49.9436 22.709 49.2977 24.3287H54.5043C54.5043 24.3287 53.3299 21.0594 53.2399 19.3313V1.87029C53.2399 1.87029 58.5209 1.79548 59.5465 5.69316C60.3412 8.71928 58.7988 11.7566 53.4278 12.9985C53.4278 12.9985 54.0541 13.6942 55.7805 16.0359C57.5069 18.3775 62.416 23.8873 63.5631 24.3287H70.637C70.637 24.3287 70.1946 22.4061 71.3143 20.0196C71.6118 19.3837 72.2264 18.0932 72.9624 16.5446H82.4596C83.129 18.0932 83.6927 19.3837 83.9902 20.0196C85.1059 22.4098 84.6675 24.3287 84.6675 24.3287H94.5953C94.5953 24.3287 94.1529 22.4061 95.2725 20.0196C95.57 19.3837 96.1847 18.0932 96.9206 16.5446H106.418C107.087 18.0932 107.651 19.3837 107.948 20.0196C109.064 22.4098 108.626 24.3287 108.626 24.3287H114.537H114.525ZM74.2112 13.9149C76.0041 10.1669 77.9184 6.16821 77.9772 6.02607C78.0359 6.16821 79.7192 10.1631 81.3243 13.9149H74.2151H74.2112ZM98.1655 13.9149C99.9585 10.1669 101.873 6.16821 101.932 6.02607C101.99 6.16821 103.674 10.1631 105.279 13.9149H98.1694H98.1655Z" fill="white"/>
-  <path d="M101.908 0C101.908 0 101.92 0.0228814 101.927 0.0419494V0H101.908Z" fill="white"/>
-  <path d="M101.936 0V0.0419494C101.943 0.0228814 101.955 0 101.955 0H101.936Z" fill="white"/>
-  <path d="M77.9531 0C77.9531 0 77.9646 0.0228814 77.9722 0.0419494V0H77.9531Z" fill="white"/>
-  <path d="M77.9805 0V0.0419494C77.9881 0.0228814 77.9996 0 77.9996 0H77.9805Z" fill="white"/>
-  <path d="M33.1445 0.0449219C26.1919 0.0449219 20.5547 5.47998 20.5547 12.1868C20.5547 18.8937 26.1919 24.3287 33.1445 24.3287C40.0971 24.3287 45.7344 18.8937 45.7344 12.1868C45.7344 5.47998 40.0971 0.0449219 33.1445 0.0449219ZM34.8866 21.9946C29.9305 22.739 25.1506 18.9199 24.2072 13.4586C23.2637 7.99739 26.5169 2.97005 31.4729 2.22194C36.429 1.47756 41.2089 5.29669 42.1524 10.7579C43.0958 16.2192 39.8427 21.2465 34.8866 21.9946Z" fill="white"/>
-</svg>
-              </div>
-              <p className="text-sm text-[#999]">Subscribe to indulge in the exclusive updates and events.</p>
-              <div className=" flex gap-2">
-                <input className=" bg-black border-white border px-8 py-3 rounded-3xl text-sm"  placeholder="enter your email..." type="text" />
-                <button className=" bg-white text-black px-6 text-sm font-medium py-3 rounded-3xl">JOIN</button>
-              </div>
-              <h3 className=" text-sm">SOCIAL</h3>
-              <Link
-                className=" text-xs text-[#999]"
-                to="mailto:contact@yoraa.in"
-              >
-                contact@yoraa.in
-              </Link>
-            </div>
+      <hr className="border-white border-t mb-6" />
+
+      {/* Main Footer Content */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-6">
+        {/* Newsletter Section */}
+        <div>
+          <p className="text-[12px] text-gray-300 mb-3 leading-tight">
+            Subscribe to indulge in the exclusive updates and events.
+          </p>
+          <div className="flex gap-2 mb-6">
+            <input 
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter Your email"
+              className="bg-black border border-[#ebebeb] rounded-full px-4 py-2.5 text-[12px] flex-1 text-white placeholder-gray-500 outline-none focus:border-white"
+            />
+            <button className="bg-white text-black px-8 py-2.5 rounded-full text-[12px] font-normal uppercase tracking-wider hover:bg-gray-200">
+              JOIN
+            </button>
           </div>
-          <div className=" min-h-64 bg-black  col-span-1">
-            <div className=" flex flex-col text-white font-light ml-6 mt-8 gap-4">
-              <h3 className=" text-sm">BRAND</h3>
+          
+          <h3 className="text-[20px] font-normal mb-3">Social</h3>
+          <Link to="mailto:Contact@yoraa.in" className="text-[12px] text-gray-300 underline hover:text-white">
+            Contact@yoraa.in
+          </Link>
+        </div>
 
-              <ul className=" flex flex-col gap-3 text-xs text-[#999]">
-                <Link to="/about-us">
-                  <li>About Us</li>
-                </Link>
-                <Link to="/contact-us">
-                  <li>Contact Us</li>
-                </Link>
+        {/* Brand Section */}
+        <div>
+          <h3 className="text-[20px] font-normal mb-4">Brand</h3>
+          <ul className="space-y-2.5 text-[12px] text-gray-300">
+            <li><Link to="/about-us" className="hover:text-white">About Us</Link></li>
+            <li><Link to="/contact-us" className="hover:text-white">Contact Us</Link></li>
+            <li><Link to="/terms" className="hover:text-white">Terms & Conditions</Link></li>
+            <li><Link to="/privacy" className="hover:text-white">Privacy Policy</Link></li>
+            <li><Link to="/rate" className="hover:text-white">Rate us</Link></li>
+          </ul>
+        </div>
 
-                <Link to="https://yoraa.app/">
-                  <li>Terms & Conditions</li>
-                </Link>
-                <Link to="https://www.yoraa.co/">
-                  <li>Privacy Policy</li>
-                </Link>
-              </ul>
-            </div>
-          </div>
-          <div className=" min-h-64 bg-black col-span-1 rounded-r-2xl">
-            <div className=" flex flex-col text-white font-light ml-6 mt-8 gap-4 ">
-              <h3 className=" text-sm">CLIENT SERVICES</h3>
+        {/* Client Services Section */}
+        <div>
+          <h3 className="text-[20px] font-normal mb-4">CLIENT SERVICES</h3>
+          <ul className="space-y-2.5 text-[12px] text-gray-300">
+            <li><Link to="/refund-cancel" className="hover:text-white">Refund And Cancel Policy</Link></li>
+            <li><Link to="/payment" className="hover:text-white">Payment Policy</Link></li>
+            <li><Link to="/shipping-and-delivery" className="hover:text-white">Shipping And Delivery Policy</Link></li>
+            <li><Link to="/faq" className="hover:text-white">FAQs</Link></li>
+            <li><Link to="/order" className="hover:text-white">Track Order</Link></li>
+            <li><Link to="/support" className="hover:text-white">Support</Link></li>
+          </ul>
+        </div>
 
-              <ul className=" flex flex-col gap-3 text-xs text-[#999] ">
-                <Link to="/refund-cancel">
-                  <li>Refund And Cancel Policy</li>
-                </Link>
-                <li>Payment Policy</li>
-                <Link to="/shipping-and-delivery">
-                  <li>Shipping And Delivery Policy</li>
-                </Link>
-                <li>FAQs</li>
-                  <Link to="/order">  
-                <li>Track Order</li>
-                  </Link>
-                <li>Exchange & Returns</li>
-                <Link to="/remove-account">
-                  <li>Delete Account</li>
-                </Link>
-              </ul>
-            </div>
+        {/* Stay Connected Section */}
+        <div>
+          <h3 className="text-[20px] font-normal mb-4">Stay Connected</h3>
+          <div className="flex items-center gap-2 mb-4">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M9 22H15C20 22 22 20 22 15V9C22 4 20 2 15 2H9C4 2 2 4 2 9V15C2 20 4 22 9 22Z" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M12 15.5C13.933 15.5 15.5 13.933 15.5 12C15.5 10.067 13.933 8.5 12 8.5C10.067 8.5 8.5 10.067 8.5 12C8.5 13.933 10.067 15.5 12 15.5Z" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M17.6361 7H17.6477" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            <span className="text-[12px] text-gray-300">join us on Instagram</span>
           </div>
 
-          <div className=" py-3 col-span-3 ">
-            <hr className="h-px  mx-10 bg-white " />
-            <p className=" py-4 pt-6 text-white w-full font-light text-center text-xs">
-              © 2025 YORA. All rights reserved.
-            </p>
+          {/* App Download Buttons */}
+          <div className="space-y-2 mb-6">
+            <p className="text-[12px] text-gray-300">Download on</p>
+            <p className="text-[12px] text-gray-300">Get it on</p>
+          </div>
+
+          {/* Features */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="w-[30px] h-[30px] border border-white"></div>
+              <p className="text-[12px] font-bold">GLOBAL SHIPPING</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-[30px] h-[30px] border border-white"></div>
+              <p className="text-[12px] font-bold text-[#e6e6e6]">RISK-FREE PURCHASE</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-[30px] h-[30px] border border-white"></div>
+              <p className="text-[12px] font-bold">ONLINE ASSISTANCE</p>
+            </div>
           </div>
         </div>
       </div>
-    </>
+
+      {/* Copyright */}
+      <hr className="border-white border-t mb-4" />
+      <p className="text-center text-[12px] font-medium text-gray-300">
+        © 2025 YORA. All rights reserved.
+      </p>
+      </div>
+    </div>
   );
 };
 

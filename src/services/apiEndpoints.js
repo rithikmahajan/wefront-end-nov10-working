@@ -138,40 +138,64 @@ export const authAPI = {
 
 /**
  * User Profile API endpoints
+ * BACKEND ENDPOINTS: Aligned with actual backend (Oct 19, 2025)
  */
 export const userAPI = {
   /**
    * Get current user profile
+   * BACKEND ENDPOINT: GET /user/getUser ✅
+   * Requires: Authorization header with Bearer token
    */
-  getProfile: () => api.get('/user/profile'),
+  getProfile: () => api.get('/user/getUser'),
 
   /**
    * Update user profile
+   * BACKEND ENDPOINT: PATCH /user/:id ✅
+   * @param {string} userId - User ID to update
    * @param {Object} data - Profile data to update
    * @param {string} data.name - User's name
    * @param {string} data.email - User's email
-   * @param {string} data.phone - User's phone
-   * @param {string} data.avatar - User's avatar URL
+   * @param {string} data.phNo - User's phone number (backend uses phNo)
+   * @param {string} data.preferredCountry - Preferred country (IN, US, GB, etc.)
+   * @param {string} data.preferredCurrency - Preferred currency (INR, USD, etc.)
+   * @param {string} data.fcmToken - Firebase Cloud Messaging token
+   * @param {string} data.platform - Platform ('android' | 'ios')
    */
-  updateProfile: (data) => api.put('/user/profile', data),
+  updateProfile: (userId, data) => api.patch(`/user/${userId}`, data),
 
   /**
    * Get specific user details
+   * BACKEND ENDPOINT: GET /user/:id ✅
    * @param {string} userId - User ID
    */
   getUser: (userId) => api.get(`/user/${userId}`),
 
   /**
-   * Delete user account
-   * @param {string} userId - User ID
+   * Get all users (Admin only)
+   * BACKEND ENDPOINT: GET /user/getAlluser ✅
    */
-  deleteAccount: (userId) => api.delete(`/user/${userId}`),
+  getAllUsers: () => api.get('/user/getAlluser'),
 
   /**
-   * Link social accounts
-   * @param {Object} data - Account linking data
+   * Delete user account
+   * BACKEND ENDPOINT: DELETE /auth/delete-user/:id ✅
+   * @param {string} userId - User ID
    */
-  linkAccounts: (data) => api.post('/userProfile/link-accounts', data),
+  deleteAccount: (userId) => api.delete(`/auth/delete-user/${userId}`),
+
+  /**
+   * Get total user count (Admin only)
+   * BACKEND ENDPOINT: GET /auth/total-users ✅
+   */
+  getTotalUsers: () => api.get('/auth/total-users'),
+
+  /**
+   * Link OAuth provider to account
+   * BACKEND ENDPOINT: POST /auth/link-provider ✅
+   * @param {Object} data - Provider linking data
+   * @param {string} data.idToken - Firebase ID token
+   */
+  linkAuthProvider: (data) => api.post('/auth/link-provider', data),
 };
 
 /**
@@ -199,16 +223,99 @@ export const productAPI = {
   getByCategory: (categoryId) => api.get(`/items/category/${categoryId}`),
 
   /**
+   * Get products by subcategory
+   * @param {string} subcategoryId - Subcategory ID
+   */
+  getBySubcategory: (subcategoryId) => api.get(`/items/subcategory/${subcategoryId}`),
+
+  /**
    * Search products
    * @param {string} query - Search query
    */
   search: (query) => api.get('/items/search', { params: { q: query } }),
 
   /**
+   * Filter products with multiple criteria
+   * @param {Object} params - Filter parameters
+   * @param {Object} params.filters - Filter object { color: ['Red'], size: ['M'] }
+   * @param {number} params.priceMin - Minimum price
+   * @param {number} params.priceMax - Maximum price
+   * @param {string} params.sort - Sort option
+   * @param {number} params.page - Page number
+   * @param {number} params.limit - Items per page
+   */
+  filter: (params) => {
+    const searchParams = new URLSearchParams();
+    
+    if (params.filters && Object.keys(params.filters).length > 0) {
+      searchParams.append('filters', JSON.stringify(params.filters));
+    }
+    if (params.priceMin) searchParams.append('priceMin', params.priceMin);
+    if (params.priceMax) searchParams.append('priceMax', params.priceMax);
+    if (params.sort) searchParams.append('sort', params.sort);
+    if (params.page) searchParams.append('page', params.page);
+    if (params.limit) searchParams.append('limit', params.limit);
+    if (params.category) searchParams.append('category', params.category);
+    if (params.subcategory) searchParams.append('subcategory', params.subcategory);
+    if (params.search) searchParams.append('q', params.search);
+    
+    return api.get(`/items/filtered?${searchParams.toString()}`);
+  },
+
+  /**
    * Get multiple products by IDs
    * @param {Array<string>} ids - Array of product IDs
    */
   bulkFetch: (ids) => api.post('/items/bulk-fetch', { ids }),
+};
+
+/**
+ * Filters API endpoints
+ * Documentation: FILTERS_API_ENDPOINTS.md
+ * Created: October 19, 2025
+ */
+export const filterAPI = {
+  /**
+   * Get all active filters with price settings and sort options
+   * ⭐ RECOMMENDED: Primary endpoint for filter data
+   */
+  getActiveFilters: () => api.get('/filters/public/active'),
+
+  /**
+   * Get price settings only
+   */
+  getPriceSettings: () => api.get('/filters/public/price-settings'),
+
+  /**
+   * Get all filters
+   */
+  getAll: () => api.get('/filters'),
+
+  /**
+   * Get filter by key
+   * @param {string} key - Filter key (e.g., 'color', 'size', 'brand')
+   */
+  getByKey: (key) => api.get(`/filters/key/${key}`),
+
+  /**
+   * Get available sizes
+   */
+  getSizes: () => api.get('/filters/sizes'),
+
+  /**
+   * Get available colors
+   */
+  getColors: () => api.get('/filters/colors'),
+
+  /**
+   * Get available brands
+   */
+  getBrands: () => api.get('/filters/brands'),
+
+  /**
+   * Get price range
+   */
+  getPriceRange: () => api.get('/filters/price-range'),
 };
 
 /**
@@ -240,41 +347,91 @@ export const categoryAPI = {
 
 /**
  * Shopping Cart API endpoints
+ * Updated: October 20, 2025 - Fixed to match backend requirements
+ * Backend uses size + sku (NOT sizeId - sizes have _id: false in schema)
+ * Supports both authenticated and guest users
  */
 export const cartAPI = {
   /**
-   * Get user's cart
+   * Test cart API
    */
-  get: () => api.get('/cart'),
+  test: () => api.get('/cart/test'),
+
+  /**
+   * Get user's cart
+   * For authenticated users: use /cart/user
+   * For guest users: use /cart/guest?sessionId=xxx
+   * @param {string} sessionId - Optional session ID for guest users
+   */
+  get: (sessionId = null) => {
+    if (sessionId) {
+      // Guest user - use /cart/guest endpoint
+      return api.get(`/cart/guest?sessionId=${sessionId}`);
+    }
+    // Authenticated user - use /cart/user endpoint
+    return api.get('/cart/user');
+  },
 
   /**
    * Add item to cart
+   * ✅ BACKEND ENDPOINT: POST /cart (not /cart/add)
    * @param {Object} data - Cart item data
-   * @param {string} data.itemId - Product ID
-   * @param {number} data.quantity - Quantity to add
-   * @param {string} data.size - Product size (optional)
-   * @param {string} data.color - Product color (optional)
+   * @param {string} data.itemId - Product ID (required)
+   * @param {string} data.size - Size string like "M", "L", "XL" (required)
+   * @param {string} data.sku - SKU code (required)
+   * @param {number} data.quantity - Quantity to add (required)
+   * @param {string} data.sessionId - Session ID for guest users (optional)
    */
-  add: (data) => api.post('/cart/add', data),
+  add: (data) => api.post('/cart', data),
 
   /**
    * Update cart item quantity
-   * @param {string} itemId - Cart item ID
+   * ✅ FIXED: Use size and sku (NOT sizeId)
    * @param {Object} data - Update data
-   * @param {number} data.quantity - New quantity
+   * @param {string} data.itemId - Product ID (required)
+   * @param {string} data.size - Size string (required)
+   * @param {string} data.sku - SKU code (required)
+   * @param {number} data.quantity - New quantity (required)
+   * @param {string} data.sessionId - Session ID for guest users (optional)
    */
-  update: (itemId, data) => api.put(`/cart/update/${itemId}`, data),
+  update: (data) => api.put('/cart/update', data),
 
   /**
    * Remove item from cart
-   * @param {string} itemId - Cart item ID
+   * ✅ FIXED: Use size and sku (NOT sizeId)
+   * @param {Object} data - Remove data
+   * @param {string} data.itemId - Product ID (required)
+   * @param {string} data.size - Size string (required)
+   * @param {string} data.sku - SKU code (required)
+   * @param {string} data.sessionId - Session ID for guest users (optional)
    */
-  remove: (itemId) => api.delete(`/cart/remove/${itemId}`),
+  remove: (data) => api.delete('/cart/remove', { data }),
 
   /**
    * Clear entire cart
+   * @param {string} sessionId - Optional session ID for guest users
    */
-  clear: () => api.delete('/cart/clear'),
+  clear: (sessionId = null) => {
+    if (sessionId) {
+      return api.delete(`/cart/clear?sessionId=${sessionId}`);
+    }
+    return api.delete('/cart/clear');
+  },
+
+  /**
+   * Transfer guest cart to user account (call after login/signup)
+   * @param {Object} data - Transfer data
+   * @param {string} data.sessionId - Guest session ID (required)
+   */
+  transfer: (data) => api.post('/cart/transfer', data),
+
+  // Legacy endpoints (authenticated only) - may not work with new backend
+  updateById: (cartItemId, data) => api.patch(`/cart/${cartItemId}`, data),
+  deleteById: (cartItemId) => api.delete(`/cart/${cartItemId}`),
+  deleteByItemId: (itemId, sessionId = null) => {
+    const url = sessionId ? `/cart/item/${itemId}?sessionId=${sessionId}` : `/cart/item/${itemId}`;
+    return api.delete(url);
+  },
 };
 
 /**
@@ -368,7 +525,7 @@ export const paymentAPI = {
    * @param {string} data.razorpay_payment_id - Razorpay payment ID
    * @param {string} data.razorpay_signature - Razorpay signature
    */
-  verify: (data) => api.post('/payment/verify', data),
+  verify: (data) => api.post('/payment/verify-payment', data), // ✅ Updated endpoint
 };
 
 /**

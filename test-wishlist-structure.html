@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wishlist API Structure Test</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #4CAF50;
+        }
+        .error {
+            border-left-color: #f44336;
+        }
+        pre {
+            background: #263238;
+            color: #aed581;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .loading {
+            color: #2196F3;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Wishlist API Structure Analyzer</h1>
+        <p>This will fetch your wishlist and show the exact data structure</p>
+        
+        <button onclick="testWishlist()">Test Wishlist API</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:5000/api';
+
+        async function testWishlist() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="section loading">⏳ Fetching wishlist...</div>';
+
+            try {
+                // Get token from localStorage
+                const token = localStorage.getItem('authToken');
+                if (!token) {
+                    throw new Error('No auth token found. Please login first.');
+                }
+
+                // Fetch wishlist
+                const response = await fetch(`${API_BASE_URL}/wishlist`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                let html = '<div class="section">';
+                html += '<h2>✅ Wishlist API Response</h2>';
+                html += '<h3>Full Response:</h3>';
+                html += `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+                
+                // Parse the structure
+                html += '<h3>📊 Data Structure Analysis:</h3>';
+                html += '<pre>';
+                
+                // Check different possible structures
+                let items = [];
+                if (data?.data?.wishlist !== undefined) {
+                    items = data.data.wishlist;
+                    html += '✅ Found at: response.data.data.wishlist\n';
+                } else if (Array.isArray(data?.data)) {
+                    items = data.data;
+                    html += '✅ Found at: response.data.data (array)\n';
+                } else if (data?.wishlist !== undefined) {
+                    items = data.wishlist;
+                    html += '✅ Found at: response.data.wishlist\n';
+                } else if (Array.isArray(data)) {
+                    items = data;
+                    html += '✅ Found at: response.data (array)\n';
+                }
+
+                html += `\nNumber of items: ${items.length}\n\n`;
+
+                // Analyze each item
+                if (items.length > 0) {
+                    items.forEach((item, index) => {
+                        html += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+                        html += `ITEM ${index + 1}:\n`;
+                        html += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+                        html += `Item Keys: ${Object.keys(item).join(', ')}\n\n`;
+                        
+                        // Check if itemId is populated
+                        if (item.itemId) {
+                            const product = item.itemId;
+                            html += `✅ itemId is POPULATED (product data available)\n\n`;
+                            html += `Product Keys: ${Object.keys(product).join(', ')}\n\n`;
+                            
+                            // Check name
+                            html += `📝 NAME:\n`;
+                            html += `  - product.itemName: ${product.itemName || 'NOT FOUND'}\n`;
+                            html += `  - product.name: ${product.name || 'NOT FOUND'}\n\n`;
+                            
+                            // Check images
+                            html += `🖼️  IMAGES:\n`;
+                            if (product.images && Array.isArray(product.images)) {
+                                html += `  - product.images (array of ${product.images.length}):\n`;
+                                product.images.forEach((img, i) => {
+                                    if (typeof img === 'string') {
+                                        html += `    [${i}]: "${img}"\n`;
+                                    } else if (img && img.url) {
+                                        html += `    [${i}]: {url: "${img.url}"}\n`;
+                                    } else {
+                                        html += `    [${i}]: ${JSON.stringify(img)}\n`;
+                                    }
+                                });
+                            } else {
+                                html += `  - product.images: ${product.images || 'NOT FOUND'}\n`;
+                            }
+                            html += `  - product.image: ${product.image || 'NOT FOUND'}\n\n`;
+                            
+                            // Check pricing
+                            html += `💰 PRICING:\n`;
+                            html += `  - product.pricing: ${product.pricing ? 'EXISTS' : 'NOT FOUND'}\n`;
+                            if (product.pricing) {
+                                html += `    - pricing.salePrice: ${product.pricing.salePrice || 'NOT FOUND'}\n`;
+                                html += `    - pricing.regularPrice: ${product.pricing.regularPrice || 'NOT FOUND'}\n`;
+                                html += `    - pricing.price: ${product.pricing.price || 'NOT FOUND'}\n`;
+                            }
+                            html += `  - product.salePrice: ${product.salePrice || 'NOT FOUND'}\n`;
+                            html += `  - product.regularPrice: ${product.regularPrice || 'NOT FOUND'}\n`;
+                            html += `  - product.price: ${product.price || 'NOT FOUND'}\n\n`;
+                            
+                            // Check sizes
+                            html += `📏 SIZES:\n`;
+                            if (product.sizes && Array.isArray(product.sizes) && product.sizes.length > 0) {
+                                html += `  - product.sizes (array of ${product.sizes.length}):\n`;
+                                const firstSize = product.sizes[0];
+                                html += `    First size keys: ${Object.keys(firstSize).join(', ')}\n`;
+                                if (firstSize.pricing) {
+                                    html += `    - sizes[0].pricing.salePrice: ${firstSize.pricing.salePrice || 'NOT FOUND'}\n`;
+                                    html += `    - sizes[0].pricing.regularPrice: ${firstSize.pricing.regularPrice || 'NOT FOUND'}\n`;
+                                }
+                                html += `    - sizes[0].salePrice: ${firstSize.salePrice || 'NOT FOUND'}\n`;
+                                html += `    - sizes[0].regularPrice: ${firstSize.regularPrice || 'NOT FOUND'}\n`;
+                            } else {
+                                html += `  - product.sizes: ${product.sizes || 'NOT FOUND'}\n`;
+                            }
+                            
+                            html += `\n📦 FULL PRODUCT DATA:\n`;
+                            html += JSON.stringify(product, null, 2);
+                        } else {
+                            html += `❌ itemId is NOT POPULATED (only ID available)\n`;
+                            html += `   itemId value: ${item.itemId}\n`;
+                        }
+                    });
+                } else {
+                    html += '⚠️  No items in wishlist\n';
+                }
+
+                html += '</pre>';
+                html += '</div>';
+
+                resultsDiv.innerHTML = html;
+
+            } catch (error) {
+                resultsDiv.innerHTML = `
+                    <div class="section error">
+                        <h2>❌ Error</h2>
+                        <pre>${error.message}</pre>
+                        <pre>${error.stack}</pre>
+                    </div>
+                `;
+            }
+        }
+
+        // Show current auth status
+        window.addEventListener('load', () => {
+            const token = localStorage.getItem('authToken');
+            const user = localStorage.getItem('userData');
+            console.log('Auth Token:', token ? 'Found' : 'Not found');
+            console.log('User Data:', user ? JSON.parse(user) : 'Not found');
+        });
+    </script>
+</body>
+</html>

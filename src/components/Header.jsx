@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
-import { Link, useNavigate,  } from "react-router";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
 import Logo from "../assets/logo.png";
 import Googleplay from "../assets/googleplay.png";
 import Appstore from "../assets/appstore.png";
 import { useSelector } from "react-redux";
+import CategoryDropdown from "./CategoryDropdown";
 
 const Header = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -58,15 +59,27 @@ const Header = () => {
   <Link to="/products">
     <li className="hover:text-[#909090] hover:cursor-pointer">My</li>
   </Link>
-  <li className="hover:text-[#909090] hover:cursor-pointer">
-    Men
-  </li>
-  <li className="hover:text-[#909090] hover:cursor-pointer">
-    Women
-  </li>
-  <li className="hover:text-[#909090] hover:cursor-pointer">
-    Kids
-  </li>
+  <CategoryDropdown 
+    categoryName="Men" 
+    onCategorySelect={(category, subcategory) => {
+      console.log('Selected:', category, subcategory);
+      navigate(`/products?subcategoryId=${subcategory._id}&subcategoryName=${subcategory.name}&category=${category}`);
+    }}
+  />
+  <CategoryDropdown 
+    categoryName="Women" 
+    onCategorySelect={(category, subcategory) => {
+      console.log('Selected:', category, subcategory);
+      navigate(`/products?subcategoryId=${subcategory._id}&subcategoryName=${subcategory.name}&category=${category}`);
+    }}
+  />
+  <CategoryDropdown 
+    categoryName="Kids" 
+    onCategorySelect={(category, subcategory) => {
+      console.log('Selected:', category, subcategory);
+      navigate(`/products?subcategoryId=${subcategory._id}&subcategoryName=${subcategory.name}&category=${category}`);
+    }}
+  />
   <li className="hover:text-[#909090] hover:cursor-pointer">
     Sale
   </li>

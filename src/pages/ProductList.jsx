@@ -1,9 +1,57 @@
-import React, { useState } from "react";
-import nikeShoeImg from "../assets/NikeShoe.png";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import ProductCard from "../components/ProductCard";
+import FilterSidebar from "../components/FilterSidebar";
+import { useProductFilter } from "../hooks/useProductFilter";
 
 const ProductList = () => {
+  const [searchParams] = useSearchParams();
   const [gridColumns, setGridColumns] = useState(3);
   const [showFilters, setShowFilters] = useState(false);
+
+  const subcategoryId = searchParams.get('subcategoryId');
+  const subcategoryName = searchParams.get('subcategoryName');
+  const categoryName = searchParams.get('category');
+
+  // Use the product filter hook with subcategory
+  // This will automatically load products for the subcategory
+  const {
+    products,
+    pagination,
+    appliedFilters,
+    loading,
+    error,
+    updateFilter,
+    updatePriceRange,
+    updateSort,
+    goToPage,
+    nextPage,
+    prevPage
+  } = useProductFilter({
+    subcategory: subcategoryId
+  });
+
+  // Handle filter changes from sidebar
+  const handleFilterChange = (newFilters) => {
+    console.log('🔍 Applying filters:', newFilters);
+    
+    // Apply all filters at once
+    if (newFilters.filters) {
+      Object.keys(newFilters.filters).forEach(key => {
+        if (newFilters.filters[key] && newFilters.filters[key].length > 0) {
+          updateFilter(key, newFilters.filters[key]);
+        }
+      });
+    }
+    
+    if (newFilters.priceMin !== undefined && newFilters.priceMax !== undefined) {
+      updatePriceRange(newFilters.priceMin, newFilters.priceMax);
+    }
+    
+    if (newFilters.sort) {
+      updateSort(newFilters.sort);
+    }
+  };
 
   const getGridClass = () => {
     switch(gridColumns) {
@@ -22,7 +70,10 @@ const ProductList = () => {
     <div className="max-h-full w-full">
       {/* Header */}
       <div className="flex justify-between items-center mx-8 mb-4">
-        <h3>All Products (2741)</h3>
+        <h3>
+          {subcategoryName || 'All Products'} ({loading ? '...' : pagination.totalItems || products.length})
+          {categoryName && <span className="text-sm text-gray-500 ml-2">in {categoryName}</span>}
+        </h3>
         <div className="flex gap-3">
           <div className="flex gap-1 border border-black px-1 py-1 rounded-lg">
             {/* 4 columns */}
@@ -78,196 +129,135 @@ const ProductList = () => {
 
       {/* Main Content: Sidebar + Products */}
       <div className="flex gap-4 mx-5">
-        {/* Filter Sidebar - Conditional Rendering */}
+                {/* Filter Sidebar - Conditional Rendering */}
         {showFilters && (
-          <div className="w-1/5 p-4 rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)] transition-all duration-300">
-            <div className="flex items-center gap-2 mb-4">
-              <button 
-                onClick={toggleFilters}
-                className="flex items-center gap-2 hover:bg-gray-100 p-1 rounded transition-colors"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <g clipPath="url(#clip0_4253_15831)">
-                    <path d="M15 19.5L7.5 12L15 4.5" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  </g>
-                  <defs>
-                    <clipPath id="clip0_4253_15831">
-                      <rect width="24" height="24" fill="white"/>
-                    </clipPath>
-                  </defs>
-                </svg>
-                <span className="text-sm font-medium">Close Filters</span>
-              </button>
-            </div>
-
-            {/* Filter Content */}
-            <div className="space-y-5">
-              <p className="text-sm font-medium">CLEAR FILTERS</p>
-              
-              {/* Category Filter */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Category</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Men</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Women</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Kids</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Size Filter */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Size</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">42</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">43</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">44</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Price Filter */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Price</h4>
-                <input type="range" min="0" max="2000" className="w-full" />
-              </div>
-
-              {/* Color Filter with Color Boxes */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Colour</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center gap-2 text-xs">
-                    <div className="w-3 h-3 rounded-sm bg-black"></div>
-                    <span className="text-xs">Black</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs">
-                    <div className="w-3 h-3 rounded-sm bg-white border border-gray-300"></div>
-                    <span className="text-xs">White</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs">
-                    <div className="w-3 h-3 rounded-sm bg-blue-500"></div>
-                    <span className="text-xs">Blue</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs">
-                    <div className="w-3 h-3 rounded-sm bg-red-500"></div>
-                    <span className="text-xs">Red</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs">
-                    <div className="w-3 h-3 rounded-sm bg-green-500"></div>
-                    <span className="text-xs">Green</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Sort by Filter */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Sort by</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Ascending Price</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Descending Price</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Size Filter (Clothing) */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Size</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">S</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">M</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">L</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">XL</span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Gender Filter */}
-              <div>
-                <h4 className="font-medium text-xs mb-2">Gender</h4>
-                <div className="space-y-2">
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Men</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Women</span>
-                  </label>
-                  <label className="flex items-center text-xs">
-                    <span className="text-xs">Kids</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex justify-center items-center">
-                <button className="text-xs font-semibold border border-black px-4 py-1">VIEW RESULTS</button>
-              </div>
-            </div>
-          </div>
+          <FilterSidebar 
+            onFilterChange={handleFilterChange}
+            appliedFilters={appliedFilters}
+            onClose={toggleFilters}
+          />
         )}
 
         {/* Products Grid */}
         <div className={`${showFilters ? 'w-4/5' : 'w-full'} transition-all duration-300`}>
-          <div className={`grid ${getGridClass()} gap-8 p-5 rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]`}>
-            {Array.from({ length: gridColumns * 2 }, (_, index) => (
-              <div key={index} className="col-span-1">
-                <Card nikeShoeImg={nikeShoeImg} />
+          {loading ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="flex flex-col items-center gap-3">
+                <svg className="animate-spin h-10 w-10 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p className="text-gray-500">Loading products...</p>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : error ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="text-center">
+                <p className="text-red-500 text-lg mb-2">⚠️ {error}</p>
+                <p className="text-gray-500">Please select a subcategory from the menu above.</p>
+              </div>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="flex justify-center items-center h-64">
+              <div className="text-center">
+                <p className="text-gray-500 text-lg">No products found in this subcategory.</p>
+              </div>
+            </div>
+          ) : (
+            <div className={`grid ${getGridClass()} gap-8 p-5 rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]`}>
+              {products.map((product) => {
+                // Prepare image URLs array
+                const imgUrl = product.images && product.images.length > 0
+                  ? product.images.map(img => img.url || img)
+                  : [product.image || product.imageUrl || product.subCategoryId?.imageUrl || ''];
+                
+                // Get product name
+                const name = product.productName || product.name || product.title || 'Product';
+                
+                // Get price
+                const price = product.sizes?.[0]?.salePrice || product.price || product.salePrice || 0;
+                
+                // Get product ID
+                const id = product._id || product.id || product.itemId;
+                
+                // Get first available size (if any)
+                const size = product.sizes && product.sizes.length > 0 ? product.sizes[0].size : null;
+                
+                return (
+                  <div key={id} className="col-span-1">
+                    <ProductCard 
+                      imgUrl={imgUrl}
+                      name={name}
+                      price={price}
+                      id={id}
+                      size={size}
+                      product={product}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {!loading && !error && products.length > 0 && pagination.totalPages > 1 && (
+            <div className="flex justify-center items-center gap-4 mt-8 pb-8">
+              <button 
+                disabled={!pagination.hasPrev}
+                onClick={prevPage}
+                className="px-4 py-2 border border-black rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-black hover:text-white transition-colors"
+              >
+                Previous
+              </button>
+              
+              <div className="flex items-center gap-2">
+                {/* Page numbers */}
+                {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+                  const pageNum = i + 1;
+                  return (
+                    <button
+                      key={pageNum}
+                      onClick={() => goToPage(pageNum)}
+                      className={`px-3 py-1 border rounded ${
+                        pagination.currentPage === pageNum 
+                          ? 'bg-black text-white' 
+                          : 'border-black hover:bg-gray-100'
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+                {pagination.totalPages > 5 && (
+                  <>
+                    <span>...</span>
+                    <button
+                      onClick={() => goToPage(pagination.totalPages)}
+                      className={`px-3 py-1 border rounded ${
+                        pagination.currentPage === pagination.totalPages 
+                          ? 'bg-black text-white' 
+                          : 'border-black hover:bg-gray-100'
+                      }`}
+                    >
+                      {pagination.totalPages}
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <button 
+                disabled={!pagination.hasNext}
+                onClick={nextPage}
+                className="px-4 py-2 border border-black rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-black hover:text-white transition-colors"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 };
 
-function Card({ nikeShoeImg }) {
-  return (
-    <div className="flex flex-col">
-      <div className="w-[90%] flex flex-col relative bg-[#F5F5F5] rounded-lg overflow-hidden">
-        <img className="w-full h-40 object-cover" src={nikeShoeImg} alt="nikeShoeimg" />
-        <div className="absolute top-3 right-3">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <g clipPath="url(#clip0_760_8957)">
-              <path d="M10.0005 17.5L16.9818 10.4188C17.7144 9.68612 18.126 8.69242 18.126 7.65628C18.126 6.62014 17.7144 5.62644 16.9818 4.89378C16.2491 4.16112 15.2554 3.74951 14.2193 3.74951C13.1831 3.74951 12.1894 4.16112 11.4568 4.89378L10.0005 6.25003L8.54427 4.89378C7.8116 4.16112 6.8179 3.74951 5.78176 3.74951C4.74563 3.74951 3.75193 4.16112 3.01926 4.89378C2.2866 5.62644 1.875 6.62014 1.875 7.65628C1.875 8.69242 2.2866 9.68612 3.01926 10.4188L10.0005 17.5Z" stroke="black" strokeLinecap="round" strokeLinejoin="round"/>
-            </g>
-            <defs>
-              <clipPath id="clip0_760_8957">
-                <rect width="20" height="20" fill="white"/>
-              </clipPath>
-            </defs>
-          </svg>
-        </div>
-        <div className="absolute bottom-3 right-3">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="19" viewBox="0 0 16 19" fill="none">
-            <path d="M13.9043 5.45386L14.54 18.3552H0.524414L1.16113 5.45386H13.9043Z" stroke="#14142B"/>
-            <path d="M4.10937 8.06365L4.10938 4.42382C4.10938 3.51577 4.4701 2.64491 5.11219 2.00281C5.75428 1.36072 6.62514 1 7.5332 1C8.44125 1 9.31212 1.36072 9.95421 2.00281C10.5963 2.64491 10.957 3.51577 10.957 4.42382V8.06365" stroke="#14142B"/>
-          </svg>
-        </div>
-      </div>
-      <h1 className="text-xs text-center my-2">Women's Air Max 1 '86 Original</h1>
-      <p className="text-center text-sm font-bold">Rs 2000</p>
-    </div>
-  );
-}
-
 export default ProductList;
-

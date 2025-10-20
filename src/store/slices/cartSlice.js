@@ -6,9 +6,32 @@ const cartSlice = createSlice({
     items: [],
     totalQuantity: 0,
     totalAmount: 0,
-    cartSidebar:false
+    cartSidebar: false,
+    isLoading: false,
+    error: null
   },
   reducers: {
+    setLoading: (state, action) => {
+      state.isLoading = action.payload;
+    },
+    setError: (state, action) => {
+      state.error = action.payload;
+      state.isLoading = false;
+    },
+    setCartItems: (state, action) => {
+      // Set entire cart from backend API response
+      state.items = action.payload;
+      state.totalQuantity = action.payload.reduce(
+        (total, item) => total + (item.quantity || 1),
+        0
+      );
+      state.totalAmount = action.payload.reduce(
+        (total, item) => total + (item.price || 0) * (item.quantity || 1),
+        0
+      );
+      state.isLoading = false;
+      state.error = null;
+    },
     addToCart(state, action) {
       const newItem = action.payload;
       const existingItem = state.items.find(
@@ -122,6 +145,9 @@ export const {
   updateQuantity,
   updateItemSize,
   onClose,
-  onOpen
+  onOpen,
+  setCartItems,
+  setLoading,
+  setError
 } = cartSlice.actions;
 export default cartSlice.reducer;

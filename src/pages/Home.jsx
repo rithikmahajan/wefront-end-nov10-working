@@ -1,9 +1,12 @@
+import { useState, useEffect } from "react";
+import PropTypes from "prop-types";
 import fastDelivery from "../assets/export.png";
 import transfer from "../assets/exhange.png";
 import customerSupport from "../assets/onlineMeet.png";
 import nikeimg from "../assets/Nike.png";
 import nikeShoeimg from "../assets/NikeShoe.png";
 import salepic from "../assets/salepic.png";
+import { categoryAPI } from "../services/apiEndpoints";
 
 const Home = () => {
   return (
@@ -349,6 +352,36 @@ function Card(){
 }
 
 const SaleComponent = () => {
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      setLoading(true);
+      const response = await categoryAPI.getAll();
+      const categoriesData = response.data?.data || response.data || [];
+      setCategories(categoriesData);
+      
+      // Set first category as selected by default
+      if (categoriesData.length > 0) {
+        setSelectedCategory(categoriesData[0]._id || categoriesData[0].id);
+      }
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCategoryClick = (categoryId) => {
+    setSelectedCategory(categoryId);
+  };
+
   return (
     <div className="my-12 mx-16">
        <div className=" flex items-center justify-between  ">
@@ -368,10 +401,28 @@ const SaleComponent = () => {
         </div>
       </div>
      
-      <div className="flex space-x-4 mb-4 border-b border-[#CDCDCD] ">
-        <span className="text-black cursor-pointer border-b-2 pb-3 border-black">Men</span>
-        <span className="text-[rgb(118,118,118)] cursor-pointer">Women</span>
-        <span className="text-[#767676] cursor-pointer">Kids</span>
+      <div className="flex space-x-4 mb-4 border-b border-[#CDCDCD]">
+        {loading ? (
+          <div className="flex space-x-4">
+            <span className="text-gray-400">Loading categories...</span>
+          </div>
+        ) : categories.length > 0 ? (
+          categories.map((category) => (
+            <span
+              key={category._id || category.id}
+              onClick={() => handleCategoryClick(category._id || category.id)}
+              className={`cursor-pointer pb-3 transition-colors ${
+                selectedCategory === (category._id || category.id)
+                  ? 'text-black border-b-2 border-black'
+                  : 'text-[#767676] hover:text-black'
+              }`}
+            >
+              {category.name || category.title}
+            </span>
+          ))
+        ) : (
+          <span className="text-gray-400">No categories available</span>
+        )}
       </div>
       <div className="flex justify-center gap-4 mt-2">
         <SaleCard label="Running" />
@@ -390,5 +441,9 @@ function SaleCard({ label }) {
     </div>
   );
 }
+
+SaleCard.propTypes = {
+  label: PropTypes.string.isRequired,
+};
 
 export default Home;

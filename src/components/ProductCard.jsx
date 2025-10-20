@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import PropTypes from "prop-types";
 import ToolTip from "./Tooltip";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
@@ -8,15 +9,17 @@ import {
   removeFromWishlist,
 } from "../store/slices/wishlistSlice";
 import QuickViewModal from "../components/QuickViewModal";
+import { wishlistAPI } from "../services/apiEndpoints";
 
-const ProductCard = ({ imgUrl, name, price, id, size }) => {
+const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
+  const [isAddingToWishlist, setIsAddingToWishlist] = useState(false);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const wishlistItems = useSelector((state) => state.wishlist.items);
-  const isInWishlist = wishlistItems.some((item) => item.id === id);
+  const isInWishlist = wishlistItems.some((item) => item.id === id || item._id === id);
   const isWishlistPage = location.pathname === "/wishlist";
 
   const handleAddToCart = () => {
@@ -32,21 +35,98 @@ const ProductCard = ({ imgUrl, name, price, id, size }) => {
     );
   };
 
-  const handleWishlistClick = () => {
+  const handleWishlistClick = async () => {
     if (isWishlistPage) {
-      dispatch(removeFromWishlist(id));
+      // Remove from wishlist
+      try {
+        await wishlistAPI.remove(id);
+        dispatch(removeFromWishlist(id));
+      } catch (err) {
+        console.error('Error removing from wishlist:', err);
+        alert('Failed to remove from wishlist');
+      }
     } else if (isInWishlist) {
+      // Navigate to wishlist page
       navigate("/wishlist");
     } else {
-      dispatch(
-        addToWishlist({
-          id,
-          name,
-          price,
-          image: imgUrl[0],
-          size,
-        })
-      );
+      // Add to wishlist via API
+      if (isAddingToWishlist) return; // Prevent double clicks
+      
+      try {
+        setIsAddingToWishlist(true);
+        console.log('➕ Adding to wishlist via API:', { itemId: id });
+        
+        const response = await wishlistAPI.add({ itemId: id });
+        
+        console.log('✅ Added to wishlist successfully:', response);
+        console.log('✅ API response data:', response.data);
+        
+        // The backend returns the created wishlist item
+        // Structure: { _id: wishlist_id, user, itemId, createdAt }
+        // We need to add the full product data to Redux
+        const wishlistItem = response.data?.data || response.data;
+        
+        // Create the wishlist item with full product structure
+        // If backend returns populated itemId, use it; otherwise create from current product data
+        const fullWishlistItem = {
+          _id: wishlistItem._id || `temp_${Date.now()}`,
+          itemId: wishlistItem.itemId || {
+            _id: id,
+            itemName: name,
+            images: imgUrl,
+            sizes: size ? [{ size, price }] : [],
+            salePrice: price,
+            regularPrice: price,
+            ...product // Include any other product data
+          },
+          createdAt: wishlistItem.createdAt || new Date().toISOString()
+        };
+        
+        console.log('📦 Adding to Redux store:', fullWishlistItem);
+        
+        // Update Redux store with proper structure
+        dispatch(addToWishlist(fullWishlistItem));
+        
+        // Dispatch custom event to notify Wishlist page
+        window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+        
+        console.log('✅ Wishlist updated successfully');
+        
+        // Optional: Show success message
+        // alert('✅ Added to wishlist!');
+      } catch (err) {
+        console.error('❌ Error adding to wishlist:', err);
+        console.error('❌ Error response:', err.response?.data);
+        
+        if (err.response?.status === 401) {
+          alert('Please login to add items to wishlist');
+          navigate('/login');
+        } else if (err.response?.status === 409) {
+          // Item already in wishlist
+          console.log('⚠️ Item already in wishlist');
+          // Still add to Redux in case it's not there
+          dispatch(
+            addToWishlist({
+              _id: `temp_${id}`,
+              itemId: {
+                _id: id,
+                itemName: name,
+                images: imgUrl,
+                sizes: size ? [{ size, price }] : [],
+                salePrice: price,
+                ...product
+              }
+            })
+          );
+          // Refresh wishlist to get the actual data
+          window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+        } else {
+          const errorMsg = err.response?.data?.message || 'Failed to add to wishlist';
+          alert(errorMsg);
+        }
+      } finally {
+        setIsAddingToWishlist(false);
+      }
     }
   };
 
@@ -235,9 +315,19 @@ const ProductCard = ({ imgUrl, name, price, id, size }) => {
         isOpen={isQuickViewOpen}
         onClose={() => setIsQuickViewOpen(false)}
         productId={id}
+        product={product}
       />
     </div>
   );
+};
+
+ProductCard.propTypes = {
+  imgUrl: PropTypes.array.isRequired,
+  name: PropTypes.string.isRequired,
+  price: PropTypes.number.isRequired,
+  id: PropTypes.string.isRequired,
+  size: PropTypes.string,
+  product: PropTypes.object,
 };
 
 export default ProductCard;

@@ -30,9 +30,16 @@ import Support from "./pages/Support";
 import Feedback from "./pages/Feedback";
 import Profile from "./pages/Profile";
 import Address from "./pages/Address";
+import OrderConfirmation from "./pages/OrderConfirmation";
+import useCartWishlistSync from "./hooks/useCartWishlistSync";
 
 
 const App = () => {
+  // Sync cart and wishlist counts from backend on app mount
+  useCartWishlistSync({
+    fetchOnMount: true,
+    refetchInterval: null // Set to 60000 for 1-minute auto-refresh if needed
+  });
 
   return (
     <Router>
@@ -57,6 +64,8 @@ const App = () => {
         <Route path="/try-on" element={<Tryon />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/order" element={<Order />} />
+        <Route path="/orders" element={<Order />} />
+        <Route path="/order-confirmation" element={<OrderConfirmation />} />
         <Route path="/track-order" element={<TrackOrder />} />
         <Route path="/return-exchange-order" element={<ReturnExchangeOrder />} />
         <Route path="/return-order" element={<ReturnOrder />} />

@@ -1,18 +1,22 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart } from "../store/slices/cartSlice";
 import Carousel from "../components/Carousel";
-import { productlist } from "../ProductList";
 import { addToWishlist, removeFromWishlist } from "../store/slices/wishlistSlice";
 
-const QuickViewModal = ({ isOpen, onClose, productId }) => {
+const QuickViewModal = ({ isOpen, onClose, productId, product }) => {
   const dispatch = useDispatch();
-  const { product_name, price, sizes, product_images } = productlist.find(
-    (el) => el.id == productId
-  );
-
+  
   const wishlistItems = useSelector((state) => state.wishlist.items);
-  const isInWishlist = wishlistItems.some((item) => item.id === productId);
+  
+  // Extract product data with fallbacks
+  const product_name = product?.productName || product?.product_name || product?.itemName || "Product";
+  const price = product?.sellingPrice || product?.price || 0;
+  const sizes = product?.sizes || [];
+  const product_images = product?.images?.map(img => img.url || img) || product?.product_images || [];
+  
+  const isInWishlist = wishlistItems.some((item) => item.id === productId || item._id === productId);
 
   const [activeSize, setActiveSize] = useState(sizes[0]);
   const [qty, setQty] = useState(0);
@@ -27,6 +31,11 @@ const QuickViewModal = ({ isOpen, onClose, productId }) => {
       document.body.style.overflow = "unset";
     };
   }, [isOpen]);
+  
+  // Return null if modal is not open or product is not provided
+  if (!isOpen || !product) {
+    return null;
+  }
 
   const handleAddToCart = () => {
     dispatch(
@@ -226,6 +235,20 @@ const QuickViewModal = ({ isOpen, onClose, productId }) => {
   );
 };
 
-
+QuickViewModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  productId: PropTypes.string,
+  product: PropTypes.shape({
+    productName: PropTypes.string,
+    product_name: PropTypes.string,
+    itemName: PropTypes.string,
+    sellingPrice: PropTypes.number,
+    price: PropTypes.number,
+    sizes: PropTypes.array,
+    images: PropTypes.array,
+    product_images: PropTypes.array,
+  }),
+};
 
 export default QuickViewModal;

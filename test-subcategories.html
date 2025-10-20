@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Subcategories API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .status {
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .loading {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px 10px 0;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .category-section {
+            margin: 30px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .category-section h2 {
+            color: #4CAF50;
+            margin-top: 0;
+        }
+        .subcategory-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .subcategory-card {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .subcategory-card h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+            font-size: 16px;
+            text-transform: capitalize;
+        }
+        .subcategory-card p {
+            margin: 5px 0;
+            font-size: 12px;
+            color: #666;
+        }
+        .subcategory-card img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            flex: 1;
+            background: #4CAF50;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-card h3 {
+            margin: 0;
+            font-size: 32px;
+        }
+        .stat-card p {
+            margin: 5px 0 0 0;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Subcategories API Test</h1>
+        
+        <div id="status" class="status loading">
+            ⏳ Ready to test...
+        </div>
+
+        <div>
+            <button onclick="testAllSubcategories()">Test All Subcategories</button>
+            <button onclick="testByCategory('men')">Test Men Subcategories</button>
+            <button onclick="testByCategory('women')">Test Women Subcategories</button>
+            <button onclick="testByCategory('kids')">Test Kids Subcategories</button>
+        </div>
+
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat-card">
+                <h3 id="totalCount">0</h3>
+                <p>Total Subcategories</p>
+            </div>
+            <div class="stat-card" style="background: #2196F3;">
+                <h3 id="menCount">0</h3>
+                <p>Men</p>
+            </div>
+            <div class="stat-card" style="background: #E91E63;">
+                <h3 id="womenCount">0</h3>
+                <p>Women</p>
+            </div>
+            <div class="stat-card" style="background: #FF9800;">
+                <h3 id="kidsCount">0</h3>
+                <p>Kids</p>
+            </div>
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_URL = 'https://api.yoraa.in.net/api';
+        let categoriesMap = {};
+
+        // Fetch categories first to get IDs
+        async function fetchCategories() {
+            try {
+                const response = await fetch(`${API_URL}/categories`);
+                const data = await response.json();
+                const categories = data.data || data;
+                
+                categories.forEach(cat => {
+                    categoriesMap[cat._id] = cat.name;
+                });
+                
+                return categories;
+            } catch (error) {
+                console.error('Error fetching categories:', error);
+                return [];
+            }
+        }
+
+        // Test all subcategories
+        async function testAllSubcategories() {
+            const statusEl = document.getElementById('status');
+            const resultsEl = document.getElementById('results');
+            const statsEl = document.getElementById('stats');
+            
+            statusEl.className = 'status loading';
+            statusEl.textContent = '⏳ Fetching subcategories...';
+            resultsEl.innerHTML = '';
+
+            try {
+                // Fetch categories first
+                await fetchCategories();
+
+                // Fetch subcategories
+                const response = await fetch(`${API_URL}/subcategories`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                const subcategories = Array.isArray(data) ? data : (data.data || []);
+
+                if (subcategories.length === 0) {
+                    statusEl.className = 'status error';
+                    statusEl.textContent = '❌ No subcategories found';
+                    return;
+                }
+
+                // Group by category
+                const groupedSubcategories = {};
+                subcategories.forEach(sub => {
+                    const categoryName = categoriesMap[sub.categoryId] || 'Unknown';
+                    if (!groupedSubcategories[categoryName]) {
+                        groupedSubcategories[categoryName] = [];
+                    }
+                    groupedSubcategories[categoryName].push(sub);
+                });
+
+                // Update stats
+                statsEl.style.display = 'flex';
+                document.getElementById('totalCount').textContent = subcategories.length;
+                document.getElementById('menCount').textContent = (groupedSubcategories.men || []).length;
+                document.getElementById('womenCount').textContent = (groupedSubcategories.women || []).length;
+                document.getElementById('kidsCount').textContent = (groupedSubcategories.kids || []).length;
+
+                // Display results
+                statusEl.className = 'status success';
+                statusEl.textContent = `✅ Successfully fetched ${subcategories.length} subcategories!`;
+
+                let html = '';
+                Object.keys(groupedSubcategories).sort().forEach(categoryName => {
+                    const subs = groupedSubcategories[categoryName];
+                    html += `
+                        <div class="category-section">
+                            <h2>📁 ${categoryName.toUpperCase()} (${subs.length} subcategories)</h2>
+                            <div class="subcategory-list">
+                    `;
+                    
+                    subs.forEach(sub => {
+                        html += `
+                            <div class="subcategory-card">
+                                ${sub.imageUrl ? `<img src="${sub.imageUrl}" alt="${sub.name}" onerror="this.style.display='none'">` : ''}
+                                <h3>${sub.name}</h3>
+                                <p><strong>ID:</strong> ${sub._id}</p>
+                                <p><strong>Display Order:</strong> ${sub.displayOrder}</p>
+                                ${sub.description ? `<p><strong>Description:</strong> ${sub.description}</p>` : ''}
+                            </div>
+                        `;
+                    });
+                    
+                    html += `
+                            </div>
+                        </div>
+                    `;
+                });
+
+                resultsEl.innerHTML = html;
+
+            } catch (error) {
+                statusEl.className = 'status error';
+                statusEl.textContent = `❌ Error: ${error.message}`;
+                console.error('Error:', error);
+            }
+        }
+
+        // Test subcategories by specific category
+        async function testByCategory(categoryName) {
+            const statusEl = document.getElementById('status');
+            const resultsEl = document.getElementById('results');
+            
+            statusEl.className = 'status loading';
+            statusEl.textContent = `⏳ Fetching ${categoryName} subcategories...`;
+            resultsEl.innerHTML = '';
+
+            try {
+                // Fetch categories to get ID
+                const categories = await fetchCategories();
+                const category = categories.find(cat => 
+                    cat.name.toLowerCase() === categoryName.toLowerCase()
+                );
+
+                if (!category) {
+                    throw new Error(`Category "${categoryName}" not found`);
+                }
+
+                // Fetch all subcategories
+                const response = await fetch(`${API_URL}/subcategories`);
+                const data = await response.json();
+                const allSubcategories = Array.isArray(data) ? data : (data.data || []);
+
+                // Filter by category
+                const subcategories = allSubcategories.filter(
+                    sub => sub.categoryId === category._id
+                );
+
+                if (subcategories.length === 0) {
+                    statusEl.className = 'status error';
+                    statusEl.textContent = `❌ No subcategories found for ${categoryName}`;
+                    return;
+                }
+
+                statusEl.className = 'status success';
+                statusEl.textContent = `✅ Found ${subcategories.length} subcategories for ${categoryName}!`;
+
+                let html = `
+                    <div class="category-section">
+                        <h2>📁 ${categoryName.toUpperCase()} (${subcategories.length} subcategories)</h2>
+                        <div class="subcategory-list">
+                `;
+                
+                subcategories.forEach(sub => {
+                    html += `
+                        <div class="subcategory-card">
+                            ${sub.imageUrl ? `<img src="${sub.imageUrl}" alt="${sub.name}" onerror="this.style.display='none'">` : ''}
+                            <h3>${sub.name}</h3>
+                            <p><strong>ID:</strong> ${sub._id}</p>
+                            <p><strong>Category ID:</strong> ${sub.categoryId}</p>
+                            <p><strong>Display Order:</strong> ${sub.displayOrder}</p>
+                            ${sub.description ? `<p><strong>Description:</strong> ${sub.description}</p>` : ''}
+                        </div>
+                    `;
+                });
+                
+                html += `
+                        </div>
+                    </div>
+                `;
+
+                resultsEl.innerHTML = html;
+
+            } catch (error) {
+                statusEl.className = 'status error';
+                statusEl.textContent = `❌ Error: ${error.message}`;
+                console.error('Error:', error);
+            }
+        }
+
+        // Auto-run test on page load
+        window.onload = () => {
+            testAllSubcategories();
+        };
+    </script>
+</body>
+</html>

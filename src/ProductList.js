@@ -1,18 +1,38 @@
-import img1 from './assets/1.jpg';
-import img2 from './assets/2-cargo.jpg';
-import img3 from './assets/4.jpg';
-import img4 from './assets/5.jpg';
-import img5 from './assets/7.jpg';
-import img6 from './assets/8.jpg';
-import img7 from './assets/10.jpg';
-import img8 from './assets/15.jpg';
-import img9 from './assets/9.jpg';
-import img10 from './assets/11.jpg';
-import img11 from './assets/12.jpg';
-import img12 from './assets/13.jpg';
-import img13 from './assets/14.jpg';
-import img14 from './assets/20.jpg';
+// DEPRECATED: This file contains static product data
+// All product data is now fetched from the backend API
+// Kept for reference only - DO NOT USE
 
+// Commented out static image imports to prevent build errors
+// import img1 from './assets/1.jpg';
+// import img2 from './assets/2-cargo.jpg';
+// import img3 from './assets/4.jpg';
+// import img4 from './assets/5.jpg';
+// import img5 from './assets/7.jpg';
+// import img6 from './assets/8.jpg';
+// import img7 from './assets/10.jpg';
+// import img8 from './assets/15.jpg';
+// import img9 from './assets/9.jpg';
+// import img10 from './assets/11.jpg';
+// import img11 from './assets/12.jpg';
+// import img12 from './assets/13.jpg';
+// import img13 from './assets/14.jpg';
+// import img14 from './assets/20.jpg';
+
+// Using placeholder images for backward compatibility
+const img1 = '';
+const img2 = '';
+const img3 = '';
+const img4 = '';
+const img5 = '';
+const img6 = '';
+const img7 = '';
+const img8 = '';
+const img9 = '';
+const img10 = '';
+const img11 = '';
+const img12 = '';
+const img13 = '';
+const img14 = '';
 
 export const productlist = [
   {
