@@ -19,7 +19,10 @@ const PasswordChanged = () => {
             Welcome back! Discover now!
           </p>
 
-          <button className="px-8 py-3 mt-3 mx-6 font-semibold text-center  rounded-3xl shadow-md text-white bg-black">
+          <button 
+            onClick={() => navigate('/')}
+            className="px-8 py-3 mt-3 mx-6 font-semibold text-center  rounded-3xl shadow-md text-white bg-black hover:bg-gray-800 transition-colors"
+          >
            Continue
           </button>
         </div>

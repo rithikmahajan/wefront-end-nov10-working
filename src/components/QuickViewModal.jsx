@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
-import { addToCart } from "../store/slices/cartSlice";
 import Carousel from "../components/Carousel";
 import { addToWishlist, removeFromWishlist } from "../store/slices/wishlistSlice";
+import { cartAPI } from "../services/apiEndpoints";
 
 const QuickViewModal = ({ isOpen, onClose, productId, product }) => {
   const dispatch = useDispatch();
@@ -37,18 +37,44 @@ const QuickViewModal = ({ isOpen, onClose, productId, product }) => {
     return null;
   }
 
-  const handleAddToCart = () => {
-    dispatch(
-      addToCart({
-        id: productId,
-        name: product_name,
-        price: price,
-        image: product_images[0],
-        size: activeSize,
-        quantity: qty,
-      })
-    );
-    onClose();
+  const handleAddToCart = async () => {
+    if (!activeSize) {
+      alert('Please select a size');
+      return;
+    }
+
+    try {
+      const addData = {
+        itemId: productId || product?._id,
+        size: activeSize.size || activeSize,
+        sku: activeSize.sku || `${productId}-${activeSize.size || activeSize}`,
+        quantity: qty || 1,
+      };
+
+      const authToken = localStorage.getItem('authToken');
+      if (!authToken) {
+        let sessionId = localStorage.getItem('cart_session_id');
+        if (!sessionId) {
+          sessionId = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+          localStorage.setItem('cart_session_id', sessionId);
+        }
+        addData.sessionId = sessionId;
+      }
+
+      await cartAPI.add(addData);
+      
+      // Dispatch event to update cart across the app
+      window.dispatchEvent(new Event('cartUpdated'));
+      
+      onClose();
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      if (error.response?.status === 401) {
+        alert('Please login to add items to cart');
+      } else {
+        alert('Failed to add to cart. Please try again.');
+      }
+    }
   };
 
   const handleWishlistClick = () => {
@@ -113,7 +139,7 @@ const QuickViewModal = ({ isOpen, onClose, productId, product }) => {
             <div className="flex flex-col">
               <h2 className="font-semibold text-base mb-2">{product_name}</h2>
               <p className="text-sm text-gray-500">
-                Rs. {price.toLocaleString()}.00
+                ₹{price.toLocaleString('en-IN')}
               </p>
 
               {/* Size selection */}

@@ -1,14 +1,16 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import PropTypes from "prop-types";
-import { productAPI, cartAPI, wishlistAPI } from "../services/apiEndpoints";
+import { productAPI, cartAPI, wishlistAPI, reviewAPI } from "../services/apiEndpoints";
 
 const ProductDetail = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
   
   const [product, setProduct] = useState(null);
+  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -17,49 +19,64 @@ const ProductDetail = () => {
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [expandedSection, setExpandedSection] = useState(null);
 
+  // Fetch reviews for the product
+  const fetchReviews = useCallback(async () => {
+    if (!productId) return;
+
+    try {
+      setReviewsLoading(true);
+      console.log('🔄 Fetching reviews for product:', productId);
+      
+      const response = await reviewAPI.getByProduct(productId);
+      console.log('✅ Reviews API Response:', response);
+      
+      const reviewsData = response.data?.data || response.data || response || [];
+      setReviews(Array.isArray(reviewsData) ? reviewsData : []);
+      
+      console.log('✅ Reviews loaded:', reviewsData.length);
+    } catch (err) {
+      console.error('❌ Error fetching reviews:', err);
+      // Don't set error state, just log it - reviews are optional
+      setReviews([]);
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [productId]);
+
   // Fetch product data on component mount
   useEffect(() => {
-    const fetchProduct = async () => {
-      if (!productId) {
-        setError("No product ID provided");
-        setLoading(false);
-        return;
-      }
-
+    const fetchProductDetails = async () => {
       try {
         setLoading(true);
-        setError(null);
-        
-        console.log('🔄 Fetching product:', productId);
         const response = await productAPI.getById(productId);
+        setProduct(response.data);
         
-        console.log('✅ Product API Response:', response);
-        
-        // Extract product data from response
-        const productData = response.data?.data || response.data || response;
-        
-        if (!productData || !productData._id) {
-          throw new Error('Invalid product data received');
-        }
-        
-        setProduct(productData);
-        
-        // Set default selected size to first available size
-        if (productData.sizes && productData.sizes.length > 0) {
-          setSelectedSize(productData.sizes[0]);
-        }
-        
-        console.log('✅ Product loaded successfully:', productData.productName);
+        // Fetch reviews for this product
+        await fetchReviews();
       } catch (err) {
-        console.error('❌ Error fetching product:', err);
-        setError(err.message || 'Failed to load product');
+        setError("Failed to load product");
+        console.error(err);
       } finally {
         setLoading(false);
       }
     };
+    
+    fetchProductDetails();
+  }, [productId, fetchReviews]);
 
-    fetchProduct();
-  }, [productId]);
+  // Calculate average rating from reviews
+  const calculateAverageRating = () => {
+    if (!reviews || reviews.length === 0) return 0;
+    const sum = reviews.reduce((acc, review) => acc + (review.rating || 0), 0);
+    return (sum / reviews.length).toFixed(1);
+  };
+
+  // Calculate recommendation percentage
+  const calculateRecommendationPercentage = () => {
+    if (!reviews || reviews.length === 0) return 0;
+    const positiveReviews = reviews.filter(review => review.rating >= 4).length;
+    return Math.round((positiveReviews / reviews.length) * 100);
+  };
 
   // Get product images
   const getProductImages = () => {
@@ -145,7 +162,8 @@ const ProductDetail = () => {
         userData: !!localStorage.getItem('userData')
       });
       
-      alert('✅ Product added to cart!');
+      // Dispatch cart update event to refresh cart on Cart page
+      window.dispatchEvent(new Event('cartUpdated'));
     } catch (err) {
       console.error('❌ Error adding to cart:', err);
       console.error('❌ Error details:', {
@@ -174,7 +192,6 @@ const ProductDetail = () => {
   const handleAddToWishlist = async () => {
     try {
       await wishlistAPI.add({ itemId: product._id });
-      alert('Product added to wishlist!');
     } catch (err) {
       console.error('Error adding to wishlist:', err);
       alert('Failed to add to wishlist. Please try again.');
@@ -404,7 +421,7 @@ const ProductDetail = () => {
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-medium text-gray-900">Select Size</h3>
                 <button 
-                  onClick={() => setShowSizeGuide(true)}
+                  onClick={() => navigate(`/size-chart/${productId}`)}
                   className="text-sm text-gray-600 underline hover:text-gray-800"
                 >
                   Size Guide
@@ -447,19 +464,24 @@ const ProductDetail = () => {
 
           {/* Action Buttons */}
           <div className="space-y-3">
+            {!selectedSize && (
+              <p className="text-sm text-red-600 text-center">
+                Please select a size to continue
+              </p>
+            )}
             <button 
               onClick={handleBuyNow}
               disabled={!selectedSize || selectedSize.stock === 0}
               className="w-full bg-black text-white py-4 rounded-full font-medium hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
             >
-              BUY NOW
+              {!selectedSize ? 'SELECT SIZE TO BUY' : selectedSize.stock === 0 ? 'OUT OF STOCK' : 'BUY NOW'}
             </button>
             <button 
               onClick={handleAddToCart}
               disabled={!selectedSize || selectedSize.stock === 0}
               className="w-full border-2 border-black text-black py-4 rounded-full font-medium hover:bg-gray-50 disabled:border-gray-300 disabled:text-gray-300 disabled:cursor-not-allowed transition-colors"
             >
-              ADD TO CART
+              {!selectedSize ? 'SELECT SIZE TO ADD' : selectedSize.stock === 0 ? 'OUT OF STOCK' : 'ADD TO CART'}
             </button>
           </div>
 
@@ -508,6 +530,217 @@ const ProductDetail = () => {
               )}
             </div>
           )}
+
+          {/* Size & Fit */}
+          <div className="border-t pt-4">
+            <button
+              onClick={() => setExpandedSection(expandedSection === 'sizeFit' ? null : 'sizeFit')}
+              className="flex items-center justify-between w-full text-left py-6"
+            >
+              <h3 className="font-medium text-xl text-gray-900">Size & Fit</h3>
+              <svg
+                className={`w-6 h-6 transition-transform ${expandedSection === 'sizeFit' ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {expandedSection === 'sizeFit' && (
+              <div className="pb-6 space-y-10">
+                {/* Size Slider */}
+                <div className="space-y-2">
+                  <h4 className="font-medium text-gray-900">Size</h4>
+                  <div className="relative pt-1">
+                    <div className="flex items-center">
+                      <div className="w-full h-2.5 bg-gray-200 rounded-full">
+                        <div className="h-2.5 bg-black rounded-full" style={{ width: '50%' }}>
+                          <div className="relative">
+                            <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                              <div className="w-4 h-4 bg-black rounded-full border-2 border-white shadow-md"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-between text-sm text-gray-500">
+                    <span>Fits Small</span>
+                    <span>Run Large</span>
+                  </div>
+                </div>
+
+                {/* Comfort Slider */}
+                <div className="space-y-2">
+                  <h4 className="font-medium text-gray-900">Comfort</h4>
+                  <div className="relative pt-1">
+                    <div className="flex items-center">
+                      <div className="w-full h-2.5 bg-gray-200 rounded-full">
+                        <div className="h-2.5 bg-black rounded-full" style={{ width: '75%' }}>
+                          <div className="relative">
+                            <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                              <div className="w-4 h-4 bg-black rounded-full border-2 border-white shadow-md"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-between text-sm text-gray-500">
+                    <span>Uncomfortable</span>
+                    <span>Comfortable</span>
+                  </div>
+                </div>
+
+                {/* Durability Slider */}
+                <div className="space-y-2">
+                  <h4 className="font-medium text-gray-900">Durability</h4>
+                  <div className="relative pt-1">
+                    <div className="flex items-center">
+                      <div className="w-full h-2.5 bg-gray-200 rounded-full">
+                        <div className="h-2.5 bg-black rounded-full" style={{ width: '80%' }}>
+                          <div className="relative">
+                            <div className="absolute right-0 top-1/2 -translate-y-1/2">
+                              <div className="w-4 h-4 bg-black rounded-full border-2 border-white shadow-md"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex justify-between text-sm text-gray-500">
+                    <span>Non-Durable</span>
+                    <span>Durable</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Ratings & Reviews */}
+          <div className="border-t pt-4">
+            <button
+              onClick={() => setExpandedSection(expandedSection === 'reviews' ? null : 'reviews')}
+              className="flex items-center justify-between w-full text-left py-6"
+            >
+              <h3 className="font-medium text-xl text-gray-900">Rating & Reviews</h3>
+              <svg
+                className={`w-6 h-6 transition-transform ${expandedSection === 'reviews' ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {expandedSection === 'reviews' && (
+              <div className="pb-6">
+                {/* Rating Summary */}
+                <div className="grid grid-cols-2 gap-8 mb-6">
+                  {/* Left: Overall Rating */}
+                  <div className="space-y-2">
+                    <div className="text-6xl font-extrabold italic">
+                      {reviews.length > 0 ? calculateAverageRating() : '0.0'}
+                    </div>
+                    <div className="flex gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <span 
+                          key={i} 
+                          className={`text-lg ${reviews.length > 0 && i < Math.round(calculateAverageRating()) ? 'text-yellow-500' : 'text-gray-300'}`}
+                        >
+                          ★
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-sm underline cursor-pointer" onClick={() => setExpandedSection('reviews')}>
+                      {reviews.length} {reviews.length === 1 ? 'Review' : 'Reviews'}
+                    </p>
+                  </div>
+                  
+                  {/* Right: Recommendation Percentage */}
+                  <div className="space-y-2">
+                    <div className="text-6xl font-extrabold italic">
+                      {reviews.length > 0 ? calculateRecommendationPercentage() : '0'}%
+                    </div>
+                    <p className="text-sm text-gray-700 leading-tight">
+                      of customers recommend this product
+                    </p>
+                  </div>
+                </div>
+
+                {/* Write a Review Button */}
+                <button 
+                  onClick={() => navigate(`/product-review/${productId}`)}
+                  className="w-full border-2 border-black rounded-full py-4 font-medium hover:bg-gray-50 transition-colors mb-6"
+                >
+                  Write a review
+                </button>
+
+                {/* Reviews List */}
+                <div className="space-y-6">
+                  {reviewsLoading ? (
+                    <div className="text-center py-4">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black mx-auto mb-2"></div>
+                      <p className="text-sm text-gray-500">Loading reviews...</p>
+                    </div>
+                  ) : reviews && reviews.length > 0 ? (
+                    reviews.slice(0, 3).map((review) => (
+                      <div key={review._id || review.id} className="space-y-2 border-b pb-4 last:border-b-0">
+                        <h5 className="font-medium">{review.title || 'Customer Review'}</h5>
+                        <div className="flex gap-1">
+                          {[...Array(5)].map((_, i) => (
+                            <span key={i} className={`text-sm ${i < (review.rating || 0) ? 'text-yellow-500' : 'text-gray-300'}`}>
+                              ★
+                            </span>
+                          ))}
+                        </div>
+                        <p className="font-semibold text-gray-600">
+                          {review.userName || review.user?.name || 'Anonymous'}
+                        </p>
+                        <p className="text-gray-700 leading-tight">
+                          {review.comment || review.review || 'No comment provided'}
+                        </p>
+                        {review.createdAt && (
+                          <p className="text-xs text-gray-500">
+                            {new Date(review.createdAt).toLocaleDateString()}
+                          </p>
+                        )}
+                        {/* Show additional ratings if available */}
+                        {(review.sizeRating || review.comfortRating || review.durabilityRating) && (
+                          <div className="text-xs text-gray-600 mt-2 space-y-1">
+                            {review.sizeRating && <p>Size: {review.sizeRating}/5</p>}
+                            {review.comfortRating && <p>Comfort: {review.comfortRating}/5</p>}
+                            {review.durabilityRating && <p>Durability: {review.durabilityRating}/5</p>}
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8">
+                      <div className="flex justify-center mb-3">
+                        {[...Array(5)].map((_, i) => (
+                          <span key={i} className="text-3xl text-gray-300">★</span>
+                        ))}
+                      </div>
+                      <p className="text-gray-600 font-medium mb-1">No reviews yet</p>
+                      <p className="text-gray-500 text-sm">Be the first to review this product!</p>
+                    </div>
+                  )}
+
+                  {/* View All Reviews Button */}
+                  {reviews && reviews.length > 3 && (
+                    <button 
+                      onClick={() => {/* TODO: Implement view all reviews */}}
+                      className="w-full text-center text-sm text-blue-600 hover:underline font-medium py-2"
+                    >
+                      View all {reviews.length} reviews →
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

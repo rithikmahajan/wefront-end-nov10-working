@@ -305,7 +305,7 @@ const Cart = () => {
     }
   };
 
-  // Fetch cart items from backend
+  // Fetch cart items from backend on mount
   useEffect(() => {
     let isMounted = true; // Prevent state updates if component unmounts
     
@@ -319,6 +319,22 @@ const Cart = () => {
     // Cleanup function to prevent memory leaks
     return () => {
       isMounted = false;
+    };
+  }, []);
+
+  // Listen for cart updates from other components
+  useEffect(() => {
+    const handleCartUpdate = () => {
+      console.log('🔄 Cart update event received, refreshing cart...');
+      fetchCart();
+    };
+
+    // Listen for custom cart update events
+    window.addEventListener('cartUpdated', handleCartUpdate);
+    
+    // Cleanup event listener
+    return () => {
+      window.removeEventListener('cartUpdated', handleCartUpdate);
     };
   }, []);
 
@@ -399,11 +415,6 @@ const Cart = () => {
     const item = items.find(i => i.cartItemId === cartItemId);
     if (!item) {
       console.error('❌ Item not found:', cartItemId);
-      return;
-    }
-    
-    // Confirm deletion
-    if (!window.confirm(`Remove ${item.name} from cart?`)) {
       return;
     }
     

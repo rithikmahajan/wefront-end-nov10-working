@@ -31,6 +31,13 @@ export const useCartWishlistSync = (options = {}) => {
    * Fetch cart items from backend
    */
   const fetchCart = async () => {
+    // Only fetch cart if user is authenticated
+    if (!isAuthenticated()) {
+      console.log('⚠️ User not authenticated, skipping cart fetch');
+      dispatch(setCartItems([]));
+      return [];
+    }
+
     try {
       console.log('🔄 Fetching cart from backend...');
       dispatch(setCartLoading(true));

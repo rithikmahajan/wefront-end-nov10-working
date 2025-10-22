@@ -22,7 +22,7 @@ const CartItem = ({ item, onIncrement, onDecrement, onDelete }) => {
         </div>
 
         <p className="font-light mt-3 text-gray-700 text-center">
-          Rs. {item.price.toFixed(2)}
+          ₹{item.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </p>
       </td>
       <td className="hidden lg:table-cell px-4 py-4 border-gray-300 border-2">
@@ -86,7 +86,7 @@ const CartItem = ({ item, onIncrement, onDecrement, onDelete }) => {
       <td className="hidden lg:table-cell px-2 py-4 border-gray-300 border-2 text-right">
         <div className="flex justify-center items-center">
           <span className="font-semibold">
-            Rs. {(item.price * item.quantity).toFixed(2)}
+            ₹{(item.price * item.quantity).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         </div>
       </td>

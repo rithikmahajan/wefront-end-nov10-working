@@ -97,7 +97,7 @@ const EditModal = () => {
                     <div className=" flex flex-col">
                       <p className="font-bold text-sm">{editingItem.name}</p>
                       <p className="text-gray-600 text-xs font-light">
-                        Rs. {editingItem.price.toLocaleString()}
+                        ₹{editingItem.price.toLocaleString('en-IN')}
                       </p>
 
                       <div className="flex flex-1 text-sm mt-4">

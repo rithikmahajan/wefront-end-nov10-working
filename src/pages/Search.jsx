@@ -24,13 +24,21 @@ function Search() {
       setError(null);
       setHasSearched(true);
       
+      console.log(`🔍 Searching for: "${query}"`);
       const response = await productAPI.search(query);
-      const results = response.data?.data || response.data?.items || response.data || [];
-      setSearchResults(results);
+      console.log('📦 Search API Response:', response);
+      
+      // Handle different response structures
+      // Backend returns: { data: [...products], pagination: {...} }
+      const results = response.data?.data?.data || response.data?.data || response.data || [];
       
       console.log(`✅ Search results for "${query}":`, results.length, "items found");
+      console.log('First result sample:', results[0]);
+      
+      setSearchResults(results);
     } catch (err) {
-      console.error("Error searching products:", err);
+      console.error("❌ Error searching products:", err);
+      console.error("Error details:", err.response?.data);
       setError(err.response?.data?.message || "Failed to search products. Please try again.");
       setSearchResults([]);
     } finally {
@@ -46,6 +54,23 @@ function Search() {
       fetchSearchResults(query);
     }
   }, [searchParams, fetchSearchResults]);
+
+  // Real-time search as user types (with debouncing)
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchQuery.trim()) {
+        // Update URL with search query
+        setSearchParams({ q: searchQuery.trim() });
+        fetchSearchResults(searchQuery.trim());
+      } else {
+        // Clear results if search is empty
+        setSearchResults([]);
+        setHasSearched(false);
+      }
+    }, 300); // 300ms debounce delay
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery, fetchSearchResults, setSearchParams]);
 
   // Handle search input change
   const handleSearchChange = (e) => {
@@ -142,9 +167,9 @@ function Search() {
               key={product._id || product.id}
               id={product._id || product.id}
               imgUrl={product.images || product.imgUrl || [product.image] || []}
-              name={product.name || product.title || "Unnamed Product"}
-              price={product.price || product.salePrice || 0}
-              size={product.sizes?.[0] || product.size || "M"}
+              name={product.productName || product.name || product.title || "Unnamed Product"}
+              price={product.sizes?.[0]?.regularPrice || product.price || product.salePrice || 0}
+              size={product.sizes?.[0]?.size || product.size || "M"}
             />
           ))}
         </div>

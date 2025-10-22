@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import googleLogo from "../../assets/google.png";
 import appleLogo from "../../assets/apple.png";
 import indiaLogo from "../../assets/india.png";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useLocation } from "react-router";
 import { signInWithGoogle, signInWithApple } from "../../services/authService";
 import { auth } from "../../firebase/FirebaseConfig";
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
@@ -21,6 +21,12 @@ const LoginPhone = () => {
   const recaptchaVerifier = useRef(null);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  
+  // Get return path and checkout data from navigation state
+  const from = location.state?.from || "/";
+  const checkoutData = location.state?.checkoutData;
+  const proceedToPayment = location.state?.proceedToPayment;
 
   // Cleanup on unmount
   useEffect(() => {
@@ -245,7 +251,33 @@ const LoginPhone = () => {
       setError(null);
       const result = await signInWithGoogle();
       console.log("Google sign-in successful:", result);
-      navigate("/");
+      
+      // Check if user is first-time (isProfile is false)
+      const isFirstTimeUser = result.user && !result.user.isProfile;
+      
+      if (isFirstTimeUser) {
+        console.log('👤 First-time user detected, showing Terms & Conditions');
+        navigate('/accept-tnc', {
+          state: { from, checkoutData, proceedToPayment }
+        });
+        return;
+      }
+      
+      // Navigate to original destination
+      if (from === '/address' && checkoutData) {
+        navigate('/address', {
+          state: {
+            cartItems: checkoutData.cartItems,
+            subtotal: checkoutData.subtotal,
+            savedFormData: checkoutData.formData,
+            savedPromo: checkoutData.selectedPromo,
+            savedDiscount: checkoutData.discount,
+            autoSubmit: proceedToPayment
+          }
+        });
+      } else {
+        navigate(from);
+      }
     } catch (err) {
       console.error("Google sign-in error:", err);
       setError(err.message || "Google sign-in failed");
@@ -260,7 +292,33 @@ const LoginPhone = () => {
       setError(null);
       const result = await signInWithApple();
       console.log("Apple sign-in successful:", result);
-      navigate("/");
+      
+      // Check if user is first-time (isProfile is false)
+      const isFirstTimeUser = result.user && !result.user.isProfile;
+      
+      if (isFirstTimeUser) {
+        console.log('👤 First-time user detected, showing Terms & Conditions');
+        navigate('/accept-tnc', {
+          state: { from, checkoutData, proceedToPayment }
+        });
+        return;
+      }
+      
+      // Navigate to original destination
+      if (from === '/address' && checkoutData) {
+        navigate('/address', {
+          state: {
+            cartItems: checkoutData.cartItems,
+            subtotal: checkoutData.subtotal,
+            savedFormData: checkoutData.formData,
+            savedPromo: checkoutData.selectedPromo,
+            savedDiscount: checkoutData.discount,
+            autoSubmit: proceedToPayment
+          }
+        });
+      } else {
+        navigate(from);
+      }
     } catch (err) {
       console.error("Apple sign-in error:", err);
       

@@ -232,7 +232,16 @@ export const productAPI = {
    * Search products
    * @param {string} query - Search query
    */
-  search: (query) => api.get('/items/search', { params: { q: query } }),
+  search: (query) => api.get('/items/search', { params: { query: query } }),
+  
+  /**
+   * Voice search products
+   * @param {string} voiceText - Voice search text
+   */
+  voiceSearch: (voiceText) => api.post('/items/voice-search', { 
+    query: voiceText,
+    timestamp: new Date().toISOString()
+  }),
 
   /**
    * Filter products with multiple criteria
@@ -535,7 +544,7 @@ export const orderAPI = {
   /**
    * Get all user orders
    */
-  getAll: () => api.get('/orders'),
+  getAll: () => api.get('/orders/user'),
 
   /**
    * Get order by ID
@@ -564,7 +573,7 @@ export const reviewAPI = {
    * Get reviews for a product
    * @param {string} productId - Product ID
    */
-  getByProduct: (productId) => api.get(`/reviews/${productId}`),
+  getByProduct: (productId) => api.get(`/products/${productId}/reviews`),
 
   /**
    * Submit a review
@@ -572,8 +581,14 @@ export const reviewAPI = {
    * @param {string} data.productId - Product ID
    * @param {number} data.rating - Rating (1-5)
    * @param {string} data.comment - Review comment
+   * @param {number} data.sizeRating - Size rating (1-5)
+   * @param {number} data.comfortRating - Comfort rating (1-5)
+   * @param {number} data.durabilityRating - Durability rating (1-5)
    */
-  create: (data) => api.post('/reviews', data),
+  create: (data) => {
+    const { productId, ...reviewData } = data;
+    return api.post(`/products/${productId}/reviews`, reviewData);
+  },
 
   /**
    * Update review

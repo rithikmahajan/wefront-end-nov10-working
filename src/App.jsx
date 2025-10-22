@@ -1,5 +1,6 @@
 import React from "react";
 import { Route, BrowserRouter as Router, Routes } from "react-router";
+import { Toaster } from 'react-hot-toast';
 import Home from "./pages/Home";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -31,6 +32,10 @@ import Feedback from "./pages/Feedback";
 import Profile from "./pages/Profile";
 import Address from "./pages/Address";
 import OrderConfirmation from "./pages/OrderConfirmation";
+import AboutUs from "./pages/AboutUs";
+import ContactUs from "./pages/ContactUs";
+import SizeChart from "./pages/sizechart";
+import ShippingAndDelivery from "./pages/ShippingAndDelivery";
 import useCartWishlistSync from "./hooks/useCartWishlistSync";
 
 
@@ -43,6 +48,30 @@ const App = () => {
 
   return (
     <Router>
+      <Toaster 
+        position="top-center"
+        toastOptions={{
+          duration: 3000,
+          style: {
+            background: '#363636',
+            color: '#fff',
+          },
+          success: {
+            duration: 3000,
+            iconTheme: {
+              primary: '#4ade80',
+              secondary: '#fff',
+            },
+          },
+          error: {
+            duration: 4000,
+            iconTheme: {
+              primary: '#ef4444',
+              secondary: '#fff',
+            },
+          },
+        }}
+      />
       <Header  />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -61,6 +90,7 @@ const App = () => {
         <Route path="/wishlist" element={<Wishlist />} />
         <Route path="/search" element={<Search />} />
         <Route path="/products/:productId" element={<ProductDetail />} />
+        <Route path="/size-chart/:productId" element={<SizeChart />} />
         <Route path="/try-on" element={<Tryon />} />
         <Route path="/cart" element={<Cart />} />
         <Route path="/order" element={<Order />} />
@@ -70,11 +100,16 @@ const App = () => {
         <Route path="/return-exchange-order" element={<ReturnExchangeOrder />} />
         <Route path="/return-order" element={<ReturnOrder />} />
         <Route path="/review" element={<ProductReview />} />
+        <Route path="/product-review/:productId" element={<ProductReview />} />
         <Route path="/help" element={<Help />} />
         <Route path="/support" element={<Support />} />
         <Route path="/feedback" element={<Feedback />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/address" element={<Address />} />
+        <Route path="/about-us" element={<AboutUs />} />
+        <Route path="/contact-us" element={<ContactUs />} />
+        <Route path="/faq" element={<Help />} />
+        <Route path="/shipping-and-delivery" element={<ShippingAndDelivery />} />
 
         {/* <Route path="*" element={<PageNotFound />} /> */}
       </Routes>

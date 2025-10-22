@@ -4,7 +4,6 @@ import googleLogo from "../../assets/google.png";
 import appleLogo from "../../assets/apple.png";
 import { Link, useNavigate, useLocation } from "react-router";
 import { loginWithEmail, signInWithGoogle, signInWithApple } from "../../services/authService";
-import { handleApiError } from "../../services/api";
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -59,6 +58,23 @@ const Login = () => {
 
       console.log("Login successful:", result);
       
+      // Check if user is first-time (isProfile is false)
+      const isFirstTimeUser = result.user && !result.user.isProfile;
+      
+      if (isFirstTimeUser) {
+        console.log('👤 First-time user detected, showing Terms & Conditions');
+        
+        // Navigate to Terms and Conditions with return path
+        navigate('/accept-tnc', {
+          state: {
+            from,
+            checkoutData,
+            proceedToPayment: location.state?.proceedToPayment
+          }
+        });
+        return;
+      }
+      
       // Navigate back to checkout if coming from there, otherwise go home
       if (from === '/address' && checkoutData) {
         console.log('✅ Redirecting back to checkout with saved data');
@@ -95,6 +111,23 @@ const Login = () => {
       const result = await signInWithGoogle();
       console.log("Google sign-in successful:", result);
       
+      // Check if user is first-time (isProfile is false)
+      const isFirstTimeUser = result.user && !result.user.isProfile;
+      
+      if (isFirstTimeUser) {
+        console.log('👤 First-time user detected, showing Terms & Conditions');
+        
+        // Navigate to Terms and Conditions with return path
+        navigate('/accept-tnc', {
+          state: {
+            from,
+            checkoutData,
+            proceedToPayment: location.state?.proceedToPayment
+          }
+        });
+        return;
+      }
+      
       // Navigate back to checkout if coming from there, otherwise go home
       if (from === '/address' && checkoutData) {
         console.log('✅ Redirecting back to checkout with saved data');
@@ -129,6 +162,23 @@ const Login = () => {
       
       const result = await signInWithApple();
       console.log("Apple sign-in successful:", result);
+      
+      // Check if user is first-time (isProfile is false)
+      const isFirstTimeUser = result.user && !result.user.isProfile;
+      
+      if (isFirstTimeUser) {
+        console.log('👤 First-time user detected, showing Terms & Conditions');
+        
+        // Navigate to Terms and Conditions with return path
+        navigate('/accept-tnc', {
+          state: {
+            from,
+            checkoutData,
+            proceedToPayment: location.state?.proceedToPayment
+          }
+        });
+        return;
+      }
       
       // Navigate back to checkout if coming from there, otherwise go home
       if (from === '/address' && checkoutData) {

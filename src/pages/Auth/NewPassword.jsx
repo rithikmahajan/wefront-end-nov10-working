@@ -90,7 +90,10 @@ from previously used password
             />
           </div>
 
-          <button className="px-8 py-3 mt-3 mx-6 font-semibold text-center  rounded-3xl shadow-md text-white bg-black">
+          <button 
+            onClick={() => navigate('/password-changed')}
+            className="px-8 py-3 mt-3 mx-6 font-semibold text-center  rounded-3xl shadow-md text-white bg-black hover:bg-gray-800 transition-colors"
+          >
            Submit
           </button>
         </div>

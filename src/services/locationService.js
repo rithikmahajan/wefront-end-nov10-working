@@ -159,16 +159,14 @@ export async function updateLocationPreference(country, currency = null) {
  */
 export async function getLocationPreference() {
   try {
-    console.log('🌍 Fetching location preference...');
+    console.log('🌍 Fetching location preference from backend...');
     
     const token = localStorage.getItem('authToken') || 
                   localStorage.getItem('token') || 
                   localStorage.getItem('yoraa_auth_token');
     
     if (!token) {
-      // Return local preference for guest users
-      const localPref = getLocalLocationPreference();
-      return { success: true, data: localPref };
+      throw new Error('Authentication required to fetch location preferences');
     }
     
     const response = await fetch(`${API_BASE_URL}/user/location-preference`, {
@@ -190,13 +188,11 @@ export async function getLocationPreference() {
       saveLocalLocationPreference(data.data.country, data.data.currency);
     }
     
-    console.log('✅ Location preference fetched:', data.data);
+    console.log('✅ Location preference fetched from backend:', data.data);
     return data;
   } catch (error) {
     console.error('❌ Location fetch error:', error);
-    // Return local preference as fallback
-    const localPref = getLocalLocationPreference();
-    return { success: true, data: localPref, fallback: true };
+    throw error;
   }
 }
 
@@ -228,39 +224,66 @@ export function formatPrice(amount, currency = null) {
 }
 
 /**
- * Convert price between currencies (mock implementation)
- * In production, use real-time exchange rates
+ * Convert price between currencies using backend API
  * @param {number} amount - Amount to convert
  * @param {string} fromCurrency - Source currency
  * @param {string} toCurrency - Target currency
- * @returns {number} Converted amount
+ * @returns {Promise<number>} Converted amount
  */
-export function convertCurrency(amount, fromCurrency, toCurrency) {
-  // Mock exchange rates (update with real API in production)
-  const exchangeRates = {
-    'INR_USD': 0.012,
-    'INR_GBP': 0.0095,
-    'INR_CAD': 0.016,
-    'INR_AUD': 0.018,
-    'USD_INR': 83.0,
-    'USD_GBP': 0.79,
-    'USD_CAD': 1.35,
-    'USD_AUD': 1.52,
-    'GBP_INR': 105.0,
-    'GBP_USD': 1.27,
-    'CAD_INR': 62.0,
-    'AUD_INR': 55.0
-  };
-  
+export async function convertCurrency(amount, fromCurrency, toCurrency) {
+  // If same currency, no conversion needed
   if (fromCurrency === toCurrency) {
     return amount;
   }
-  
-  const rateKey = `${fromCurrency}_${toCurrency}`;
-  const rate = exchangeRates[rateKey] || 1;
-  
-  return Math.round(amount * rate * 100) / 100;
+
+  try {
+    console.log(`🔄 Converting ${amount} from ${fromCurrency} to ${toCurrency}...`);
+    
+    const response = await fetch(`${API_BASE_URL}/currency/convert`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        amount,
+        fromCurrency,
+        toCurrency
+      })
+    });
+
+    const data = await response.json();
+    
+    if (!response.ok) {
+      throw new Error(data.message || 'Currency conversion failed');
+    }
+
+    console.log(`✅ Converted: ${data.data.convertedAmount} ${toCurrency}`);
+    return data.data.convertedAmount;
+  } catch (error) {
+    console.error('❌ Currency conversion error:', error);
+    throw new Error('Failed to convert currency. Please try again.');
+  }
 }
+
+/**
+ * DEPRECATED: Mock exchange rates - no longer used
+ * Use convertCurrency() which calls backend API
+ */
+const DEPRECATED_MOCK_RATES = {
+  'INR_USD': 0.012,
+  'INR_GBP': 0.0095,
+  'INR_CAD': 0.016,
+  'INR_AUD': 0.018,
+  'USD_INR': 83.0,
+  'USD_GBP': 0.79,
+  'USD_CAD': 1.35,
+  'USD_AUD': 1.52,
+  'GBP_INR': 105.0,
+  'GBP_USD': 1.27,
+  'CAD_INR': 62.0,
+  'AUD_INR': 55.0
+};
+// NOTE: Above rates are deprecated - use convertCurrency() async function instead
 
 // ===========================
 // Location-based Features
