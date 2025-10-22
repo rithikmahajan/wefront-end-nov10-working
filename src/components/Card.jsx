@@ -118,17 +118,17 @@ const Card = ({ source, product }) => {
 
   return (
     <div>
-      <div className="w-[330px] mb-2 relative group">
-        <img className="rounded-xl object-cover" src={source} alt="" />
+      <div className="w-full max-w-[330px] mb-2 relative group">
+        <img className="rounded-xl object-cover w-full" src={source} alt="" />
         {/* "Desktop buttons" */}
-        <div className=" sm:block hidden">
+        <div className="sm:block hidden">
         <div className="flex flex-col items-center gap-4 top-4 right-3 absolute transition-all duration-500 opacity-0 translate-x-5 group-hover:opacity-100 group-hover:translate-x-0">
           <div className="relative">
             <ToolTip tooltip="Add to wishlist" leftClass="-left-[135px]">
               <button 
                 onClick={handleAddToWishlist}
                 disabled={isAddingToWishlist}
-                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100 disabled:opacity-50"
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100 disabled:opacity-50 shadow-md"
               >
               <svg
                 width="22"
@@ -151,7 +151,7 @@ const Card = ({ source, product }) => {
               <button 
                 onClick={handleAddToCart}
                 disabled={isAddingToCart}
-                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100 disabled:opacity-50"
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 hover:bg-gray-100 disabled:opacity-50 shadow-md"
               >
               <svg
                 width="22"
@@ -179,14 +179,13 @@ const Card = ({ source, product }) => {
         </div>
         </div>
 
-        <div className=" sm:hidden block">
-        <div className="flex flex-col items-center gap-4 bottom-4 right-3 absolute ">
+        <div className="sm:hidden block">
+        <div className="flex flex-col items-center gap-3 bottom-4 right-3 absolute">
           <div className="relative">
-            
               <button 
                 onClick={handleAddToWishlist}
                 disabled={isAddingToWishlist}
-                className="flex justify-center items-center bg-white rounded-full w-10 h-10 disabled:opacity-50"
+                className="flex justify-center items-center bg-white rounded-full w-10 h-10 disabled:opacity-50 shadow-md"
               >
               <svg
                 width="22"

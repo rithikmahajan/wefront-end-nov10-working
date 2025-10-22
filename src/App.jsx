@@ -1,4 +1,3 @@
-import React from "react";
 import { Route, BrowserRouter as Router, Routes } from "react-router";
 import { Toaster } from 'react-hot-toast';
 import Home from "./pages/Home";
@@ -48,72 +47,76 @@ const App = () => {
 
   return (
     <Router>
-      <Toaster 
-        position="top-center"
-        toastOptions={{
-          duration: 3000,
-          style: {
-            background: '#363636',
-            color: '#fff',
-          },
-          success: {
+      <div className="flex flex-col min-h-screen">
+        <Toaster 
+          position="top-center"
+          toastOptions={{
             duration: 3000,
-            iconTheme: {
-              primary: '#4ade80',
-              secondary: '#fff',
+            style: {
+              background: '#363636',
+              color: '#fff',
             },
-          },
-          error: {
-            duration: 4000,
-            iconTheme: {
-              primary: '#ef4444',
-              secondary: '#fff',
+            success: {
+              duration: 3000,
+              iconTheme: {
+                primary: '#4ade80',
+                secondary: '#fff',
+              },
             },
-          },
-        }}
-      />
-      <Header  />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/login-phone" element={<LoginPhone />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/signup-phone" element={<SignupPhone />} />
-        <Route path="/verify-otp" element={<VerifyOtp />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/new-password" element={<NewPassword />} />
-        <Route path="/password-changed" element={<PasswordChanged />} />
-        <Route path="/verify-email" element={<VerifyEmail />} />
-        <Route path="/accept-tnc" element={<AcceptTermsAndConditions />} />
-        <Route path="/pick-preference" element={<PickPreference />} />
-        <Route path="/products" element={<ProductList />} />
-        <Route path="/wishlist" element={<Wishlist />} />
-        <Route path="/search" element={<Search />} />
-        <Route path="/products/:productId" element={<ProductDetail />} />
-        <Route path="/size-chart/:productId" element={<SizeChart />} />
-        <Route path="/try-on" element={<Tryon />} />
-        <Route path="/cart" element={<Cart />} />
-        <Route path="/order" element={<Order />} />
-        <Route path="/orders" element={<Order />} />
-        <Route path="/order-confirmation" element={<OrderConfirmation />} />
-        <Route path="/track-order" element={<TrackOrder />} />
-        <Route path="/return-exchange-order" element={<ReturnExchangeOrder />} />
-        <Route path="/return-order" element={<ReturnOrder />} />
-        <Route path="/review" element={<ProductReview />} />
-        <Route path="/product-review/:productId" element={<ProductReview />} />
-        <Route path="/help" element={<Help />} />
-        <Route path="/support" element={<Support />} />
-        <Route path="/feedback" element={<Feedback />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/address" element={<Address />} />
-        <Route path="/about-us" element={<AboutUs />} />
-        <Route path="/contact-us" element={<ContactUs />} />
-        <Route path="/faq" element={<Help />} />
-        <Route path="/shipping-and-delivery" element={<ShippingAndDelivery />} />
+            error: {
+              duration: 4000,
+              iconTheme: {
+                primary: '#ef4444',
+                secondary: '#fff',
+              },
+            },
+          }}
+        />
+        <Header  />
+        <main className="flex-grow">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/login-phone" element={<LoginPhone />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/signup-phone" element={<SignupPhone />} />
+            <Route path="/verify-otp" element={<VerifyOtp />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/new-password" element={<NewPassword />} />
+            <Route path="/password-changed" element={<PasswordChanged />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
+            <Route path="/accept-tnc" element={<AcceptTermsAndConditions />} />
+            <Route path="/pick-preference" element={<PickPreference />} />
+            <Route path="/products" element={<ProductList />} />
+            <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/search" element={<Search />} />
+            <Route path="/products/:productId" element={<ProductDetail />} />
+            <Route path="/size-chart/:productId" element={<SizeChart />} />
+            <Route path="/try-on" element={<Tryon />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/order" element={<Order />} />
+            <Route path="/orders" element={<Order />} />
+            <Route path="/order-confirmation" element={<OrderConfirmation />} />
+            <Route path="/track-order" element={<TrackOrder />} />
+            <Route path="/return-exchange-order" element={<ReturnExchangeOrder />} />
+            <Route path="/return-order" element={<ReturnOrder />} />
+            <Route path="/review" element={<ProductReview />} />
+            <Route path="/product-review/:productId" element={<ProductReview />} />
+            <Route path="/help" element={<Help />} />
+            <Route path="/support" element={<Support />} />
+            <Route path="/feedback" element={<Feedback />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/address" element={<Address />} />
+            <Route path="/about-us" element={<AboutUs />} />
+            <Route path="/contact-us" element={<ContactUs />} />
+            <Route path="/faq" element={<Help />} />
+            <Route path="/shipping-and-delivery" element={<ShippingAndDelivery />} />
 
-        {/* <Route path="*" element={<PageNotFound />} /> */}
-      </Routes>
-      <Footer />
+            {/* <Route path="*" element={<PageNotFound />} /> */}
+          </Routes>
+        </main>
+        <Footer />
+      </div>
     </Router>
   );
 };

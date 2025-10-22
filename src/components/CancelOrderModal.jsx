@@ -1,21 +1,52 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { cancelOrder } from '../services/orderService';
 
-const CancelOrderModal = ({ isOpen, orderData, onClose }) => {
-  const [modalState, setModalState] = useState('confirm'); // 'confirm', 'cancelling', 'cancelled'
+const CancelOrderModal = ({ isOpen, orderData, onClose, onSuccess }) => {
+  const [modalState, setModalState] = useState('confirm'); // 'confirm', 'cancelling', 'cancelled', 'error'
+  const [errorMessage, setErrorMessage] = useState('');
 
   // Reset modal state when it opens
   useEffect(() => {
     if (isOpen) {
       setModalState('confirm');
+      setErrorMessage('');
     }
   }, [isOpen]);
 
-  const handleCancelOrder = () => {
-    setModalState('cancelling');
-    // Simulate cancellation process
-    setTimeout(() => {
+  const handleCancelOrder = async () => {
+    if (!orderData || !orderData._id) {
+      setErrorMessage('Invalid order data');
+      setModalState('error');
+      return;
+    }
+
+    try {
+      setModalState('cancelling');
+      setErrorMessage('');
+      
+      // Call the cancel order API
+      console.log('🔄 Cancelling order:', orderData._id);
+      const response = await cancelOrder(orderData._id, 'User requested cancellation');
+      
+      console.log('✅ Order cancelled successfully:', response);
       setModalState('cancelled');
-    }, 2000);
+      
+      // Call success callback if provided, otherwise refresh page
+      if (onSuccess) {
+        setTimeout(() => {
+          onSuccess();
+        }, 2000);
+      } else {
+        setTimeout(() => {
+          window.location.reload();
+        }, 2000);
+      }
+      
+    } catch (error) {
+      console.error('❌ Failed to cancel order:', error);
+      setErrorMessage(error.response?.data?.message || error.message || 'Failed to cancel order. Please try again.');
+      setModalState('error');
+    }
   };
 
   const handleClose = () => {
@@ -26,6 +57,10 @@ const CancelOrderModal = ({ isOpen, orderData, onClose }) => {
   const renderModalContent = () => {
     if (!orderData) return null;
 
+    // Get first item for display
+    const firstItem = orderData.items && orderData.items[0];
+    const orderNumber = orderData.orderNumber || orderData._id?.substring(0, 8) || 'N/A';
+
     switch (modalState) {
       case 'confirm':
         return (
@@ -33,6 +68,10 @@ const CancelOrderModal = ({ isOpen, orderData, onClose }) => {
             <h2 className="text-xl font-semibold text-gray-900 mb-6">
               Want to cancel your order?
             </h2>
+            
+            <p className="text-gray-600 text-sm mb-2">
+              Order #{orderNumber}
+            </p>
             
             <p className="text-gray-600 text-sm mb-8 leading-relaxed">
               You can cancel orders for a short time after they are placed - free of charge.
@@ -60,34 +99,42 @@ const CancelOrderModal = ({ isOpen, orderData, onClose }) => {
         return (
           <div className="text-center">
             <h2 className="text-lg font-semibold text-gray-900 mb-6">
-              Cancelling Order...
+              Cancelling Order #{orderNumber}...
             </h2>
             
-            <div className="flex items-start space-x-4 mb-6">
-              {/* Product Image */}
-              <div className="flex-shrink-0">
-                <img
-                  src={orderData.image}
-                  alt={orderData.title}
-                  className="w-24 h-24 object-cover rounded-lg bg-gray-100"
-                />
-              </div>
+            {firstItem && (
+              <div className="flex items-start space-x-4 mb-6">
+                {/* Product Image */}
+                <div className="flex-shrink-0">
+                  <img
+                    src={firstItem.image}
+                    alt={firstItem.name}
+                    className="w-24 h-24 object-cover rounded-lg bg-gray-100"
+                    onError={(e) => {
+                      e.target.onerror = null;
+                      e.target.src = '/placeholder-product.png';
+                    }}
+                  />
+                </div>
 
-              {/* Product Details */}
-              <div className="flex-1 text-left">
-                <h3 className="text-base font-semibold text-gray-900 mb-2">
-                  {orderData.title}
-                </h3>
-                <p className="text-sm text-gray-600 mb-1">Qty: 1</p>
-                <p className="text-sm text-gray-600 mb-1">{orderData.size}</p>
-                <p className="text-sm font-medium text-gray-900">₹ 4,895.00</p>
+                {/* Product Details */}
+                <div className="flex-1 text-left">
+                  <h3 className="text-base font-semibold text-gray-900 mb-2">
+                    {firstItem.name}
+                  </h3>
+                  <p className="text-sm text-gray-600 mb-1">Qty: {firstItem.quantity}</p>
+                  <p className="text-sm text-gray-600 mb-1">Size: {firstItem.size}</p>
+                  <p className="text-sm font-medium text-gray-900">₹ {orderData.totalAmount?.toFixed(2) || '0.00'}</p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Loading Animation */}
             <div className="flex justify-center mb-4">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black"></div>
             </div>
+            
+            <p className="text-gray-500 text-sm">Please wait...</p>
           </div>
         );
 
@@ -105,6 +152,10 @@ const CancelOrderModal = ({ isOpen, orderData, onClose }) => {
               Order Cancelled Successfully
             </h2>
             
+            <p className="text-gray-600 text-sm mb-2">
+              Order #{orderNumber}
+            </p>
+            
             <p className="text-gray-600 text-sm mb-8 leading-relaxed">
               Your order has been cancelled and you will receive a full refund within 3-5 business days.
             </p>
@@ -115,6 +166,42 @@ const CancelOrderModal = ({ isOpen, orderData, onClose }) => {
             >
               Done
             </button>
+          </div>
+        );
+
+      case 'error':
+        return (
+          <div className="text-center">
+            {/* Error Icon */}
+            <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
+              <svg className="w-8 h-8 text-red-600" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+              </svg>
+            </div>
+
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">
+              Failed to Cancel Order
+            </h2>
+            
+            <p className="text-red-600 text-sm mb-8 leading-relaxed">
+              {errorMessage}
+            </p>
+            
+            <div className="flex space-x-4">
+              <button 
+                onClick={handleClose}
+                className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 text-sm font-medium rounded-full hover:bg-gray-300 transition-colors"
+              >
+                Close
+              </button>
+              
+              <button 
+                onClick={handleCancelOrder}
+                className="flex-1 px-6 py-3 bg-black text-white text-sm font-medium rounded-full hover:bg-gray-800 transition-colors"
+              >
+                Try Again
+              </button>
+            </div>
           </div>
         );
 

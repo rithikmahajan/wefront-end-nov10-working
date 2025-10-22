@@ -72,7 +72,6 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
       window.dispatchEvent(new Event('cartUpdated'));
       
       console.log('✅ Added to cart successfully');
-      alert('✅ Added to cart!');
       
     } catch (err) {
       console.error('❌ Error adding to cart:', err);

@@ -329,7 +329,7 @@ const OrdersContent = () => {
               </div>
               <div>
                 <p className="text-sm text-gray-500">Total Amount</p>
-                <p className="font-medium">₹{order.totalAmount?.toFixed(2) || '0.00'}</p>
+                <p className="font-medium">₹{(order.totalAmount || order.total_amount || order.finalAmount || order.final_amount || order.amount || order.order_total || 0)?.toFixed(2)}</p>
               </div>
             </div>
 

@@ -69,12 +69,12 @@ const ProductList = () => {
   return (
     <div className="max-h-full w-full">
       {/* Header */}
-      <div className="flex justify-between items-center mx-8 mb-4">
-        <h3>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mx-4 sm:mx-6 md:mx-8 mb-4 gap-3">
+        <h3 className="text-base sm:text-lg md:text-xl font-medium">
           {subcategoryName || 'All Products'} ({loading ? '...' : pagination.totalItems || products.length})
-          {categoryName && <span className="text-sm text-gray-500 ml-2">in {categoryName}</span>}
+          {categoryName && <span className="text-xs sm:text-sm text-gray-500 ml-2">in {categoryName}</span>}
         </h3>
-        <div className="flex gap-3">
+        <div className="flex gap-2 sm:gap-3 flex-wrap sm:flex-nowrap">
           <div className="flex gap-1 border border-black px-1 py-1 rounded-lg">
             {/* 4 columns */}
             <button onClick={() => setGridColumns(4)} className={gridColumns === 4 ? "bg-black px-2 py-1 rounded-xl" : ""}>
@@ -128,7 +128,7 @@ const ProductList = () => {
       </div>
 
       {/* Main Content: Sidebar + Products */}
-      <div className="flex gap-4 mx-5">
+      <div className="flex flex-col lg:flex-row gap-4 mx-4 sm:mx-5 md:mx-6">
                 {/* Filter Sidebar - Conditional Rendering */}
         {showFilters && (
           <FilterSidebar 
@@ -139,7 +139,7 @@ const ProductList = () => {
         )}
 
         {/* Products Grid */}
-        <div className={`${showFilters ? 'w-4/5' : 'w-full'} transition-all duration-300`}>
+        <div className={`${showFilters ? 'lg:w-4/5 w-full' : 'w-full'} transition-all duration-300`}>
           {loading ? (
             <div className="flex justify-center items-center h-64">
               <div className="flex flex-col items-center gap-3">

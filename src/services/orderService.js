@@ -74,19 +74,40 @@ export const trackShipment = async (awbCode) => {
 
 /**
  * Cancel order
+ * UPDATED: Now matches backend endpoint POST /orders/cancel/:order_id
  * @param {string} orderId - Order ID
- * @param {string} reason - Cancellation reason
+ * @param {string} reason - Optional cancellation reason
  * @returns {Promise<Object>} - Cancellation result
  */
-export const cancelOrder = async (orderId, reason) => {
+export const cancelOrder = async (orderId, reason = null) => {
   try {
     console.log('❌ Cancelling order:', orderId, 'Reason:', reason);
-    const response = await orderAPI.cancel(orderId);
+    
+    // Pass reason in request body to match backend expectations
+    const response = await orderAPI.cancel(orderId, { reason });
+    
     console.log('✅ Order cancelled:', response.data);
+    
+    // Handle different response structures
+    if (response.data && response.data.message) {
+      return {
+        success: true,
+        message: response.data.message,
+        order: response.data.order
+      };
+    }
+    
     return response.data;
   } catch (error) {
     console.error('❌ Failed to cancel order:', error);
-    throw error;
+    
+    // Handle specific error cases from backend
+    if (error.response) {
+      const errorMessage = error.response.data?.error || 'Failed to cancel order';
+      throw new Error(errorMessage);
+    }
+    
+    throw new Error('Network error - please try again');
   }
 };
 

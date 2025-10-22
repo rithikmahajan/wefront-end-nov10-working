@@ -78,10 +78,10 @@ const Header = () => {
   </div>
 </div>
     <div>
-      <nav className=" flex justify-between items-center py-3 px-4 sm:px-8">
+      <nav className="flex justify-between items-center py-3 px-4 sm:px-6 md:px-8">
         {/* 'Menu Button' */}
-        <div className=" sm:hidden">
-          <button onClick={toggleSidebar}>
+        <div className="sm:hidden">
+          <button onClick={toggleSidebar} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
             <svg
               width="23"
               height="14"
@@ -97,7 +97,7 @@ const Header = () => {
           </button>
         </div>
 
-        <Link to="/">
+        <Link to="/" className="flex-shrink-0">
           <div className=" w-full ">
             <img src={Logo} className=" w-4/5 h-1/2" />
           </div>

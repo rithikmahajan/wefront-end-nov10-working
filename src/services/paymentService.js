@@ -1,6 +1,30 @@
 /**
  * Payment Service
  * Handles Razorpay payment integration for web
+ * 
+ * PAYMENT FLOW:
+ * 1. User clicks "Place Order" in Address.jsx
+ * 2. processPayment() is called with order data
+ * 3. createRazorpayOrder() calls POST /api/payment/create-order
+ *    - Backend creates order in database with status "Pending"
+ *    - Backend creates Razorpay order
+ *    - Returns: { orderId, amount_paise, order: {...} }
+ * 4. initiateRazorpayPayment() opens Razorpay payment dialog
+ *    - User completes payment in Razorpay UI
+ * 5. On payment success, verifyPayment() calls POST /api/payment/verify-payment
+ *    - Backend verifies Razorpay signature
+ *    - Updates order status to "Paid"
+ *    - Deducts stock from inventory
+ *    - Initiates Shiprocket order creation (async)
+ *    - Returns: { success: true, orderId, order: {...} }
+ * 6. Cart is cleared ONLY after verification succeeds
+ * 7. User is redirected to order confirmation page
+ * 
+ * CRITICAL: Backend endpoints MUST be called in this order:
+ * - /api/payment/create-order (BEFORE payment)
+ * - /api/payment/verify-payment (AFTER payment success)
+ * 
+ * Updated: October 22, 2025
  */
 
 import { paymentAPI, cartAPI } from './apiEndpoints';
@@ -49,54 +73,82 @@ export const createRazorpayOrder = async (orderData) => {
     if (!orderData.amount || orderData.amount <= 0) {
       throw new Error('Invalid order amount');
     }
-    if (!orderData.cart || orderData.cart.length === 0) {
-      throw new Error('Cart is empty');
-    }
+    // ⚠️ TEMPORARILY DISABLED: Allow empty cart - backend should fetch from user session
+    // if (!orderData.cart || orderData.cart.length === 0) {
+    //   throw new Error('Cart is empty');
+    // }
     if (!orderData.staticAddress) {
       throw new Error('Delivery address is required');
     }
 
-    // ✅ Match backend requirements exactly
-    const requestPayload = {
-      amount: orderData.amount, // Amount in INR (backend will convert to paise)
+    console.log('✅ Validation passed - creating order via backend API');
+    console.log('📤 POST /api/payment/create-order');
+
+    // Cart items are already properly formatted from Address.jsx
+    // Backend expects: itemId = Product ID, sku, size, quantity, price, name
+    const backendCart = orderData.cart || [];
+    
+    console.log('� Cart items to send to backend:', backendCart);
+    
+    // Validate cart format
+    if (backendCart.length > 0) {
+      backendCart.forEach((item, index) => {
+        console.log(`📦 Cart Item ${index + 1}:`, {
+          itemId: item.itemId,
+          sku: item.sku,
+          size: item.size,
+          quantity: item.quantity,
+          price: item.price,
+          name: item.name
+        });
+      });
+    } else {
+      console.log('⚠️ No cart items provided - backend should fetch from user session');
+    }
+
+    // Transform address to backend format
+    const backendAddress = {
+      firstName: orderData.staticAddress.firstName,
+      lastName: orderData.staticAddress.lastName,
+      email: orderData.staticAddress.email,
+      phoneNumber: orderData.staticAddress.phone || orderData.staticAddress.phoneNumber,
+      address: orderData.staticAddress.address,
+      city: orderData.staticAddress.city,
+      state: orderData.staticAddress.state,
+      pinCode: orderData.staticAddress.pinCode || orderData.staticAddress.pin,  // ✅ Handle both pinCode and pin
+      country: orderData.staticAddress.country || 'India',
+      apartment: orderData.staticAddress.apartment || '',
+      landmark: orderData.staticAddress.landmark || ''
+    };
+
+    console.log('📍 Address transformation:', {
+      original: orderData.staticAddress,
+      transformed: backendAddress
+    });
+
+    // Prepare payload for backend with correct field names
+    const payload = {
+      amount: orderData.amount,
       currency: 'INR',
-      cart: orderData.cart.map(item => ({
-        itemId: item.itemId || item._id || item.id,  // Primary field: itemId
-        id: item.itemId || item._id || item.id,      // Alternative field
-        name: item.name,
-        sku: item.sku || `SKU-${item.itemId || item._id || item.id}`,
-        size: item.size,
-        quantity: item.quantity,
-        price: item.price
-      })),
-      staticAddress: {
-        firstName: orderData.staticAddress.firstName,
-        lastName: orderData.staticAddress.lastName,
-        email: orderData.staticAddress.email,
-        phoneNumber: orderData.staticAddress.phone, // ✅ Use phoneNumber (not phone)
-        address: orderData.staticAddress.address,
-        apartment: orderData.staticAddress.apartment || '',
-        city: orderData.staticAddress.city,
-        state: orderData.staticAddress.state,
-        pinCode: orderData.staticAddress.pin, // ✅ Use pinCode (not pin)
-        country: orderData.staticAddress.country || 'India',
-        landmark: orderData.staticAddress.landmark || ''
-      },
-      deliveryOption: orderData.deliveryOption || 'standard',
+      cart: backendCart,                    // ✅ Changed from "items"
+      staticAddress: backendAddress,        // ✅ Changed from "deliveryAddress"
+      deliveryOption: 'standard',           // ✅ Added
+      promoCode: orderData.promoCode || '',
       orderNotes: orderData.orderNotes || ''
     };
 
-    console.log('📤 Sending payment request:', requestPayload);
-    console.log('📦 Cart items:', JSON.stringify(requestPayload.cart, null, 2));
-    console.log('📍 Address:', JSON.stringify(requestPayload.staticAddress, null, 2));
+    console.log('📦 Final Payload:', payload);
+    console.log('📦 Payload JSON:', JSON.stringify(payload, null, 2));
 
-    const response = await paymentAPI.createOrder(requestPayload);
+    // Call backend endpoint with proper data
+    const response = await paymentAPI.createOrder(payload);
 
     console.log('✅ Razorpay order created:', response.data);
     return response.data;
   } catch (error) {
     console.error('❌ Failed to create Razorpay order:', error);
     console.error('❌ Error response:', error.response?.data);
+    console.error('❌ Full error response:', JSON.stringify(error.response?.data, null, 2));
     console.error('❌ Error status:', error.response?.status);
     console.error('❌ Error message:', error.response?.data?.error || error.response?.data?.message || error.message);
     
@@ -159,7 +211,7 @@ export const initiateRazorpayPayment = async (options) => {
       currency: 'INR',
       name: 'Yoraa Apparels',
       description: 'Yoraa Apparels Purchase',
-      image: '/logo.png', // Your logo URL
+      image: 'https://yoraa.in/logo.png', // Your logo URL (use HTTPS to avoid mixed content warning)
       order_id: options.orderId, // Razorpay order ID from backend
       
       // Pre-fill customer details
@@ -248,6 +300,7 @@ export const verifyPayment = async (paymentData) => {
       payment_id: paymentData.razorpay_payment_id,
       order_id: paymentData.razorpay_order_id
     });
+    console.log('📤 POST /api/payment/verify-payment');
 
     const response = await paymentAPI.verify({
       razorpay_order_id: paymentData.razorpay_order_id,
@@ -255,7 +308,7 @@ export const verifyPayment = async (paymentData) => {
       razorpay_signature: paymentData.razorpay_signature
     });
 
-    console.log('✅ Payment verified successfully:', response.data);
+    console.log('✅ Backend response received:', response.data);
     
     // Backend returns:
     // {
@@ -267,18 +320,39 @@ export const verifyPayment = async (paymentData) => {
     //     order_number: "YRA456789",
     //     payment_status: "Paid",
     //     shipping_status: "PENDING",
-    //     ...
+    //     razorpay_payment_id: "pay_...",
+    //     razorpay_order_id: "order_...",
+    //     total_price: 1499,
+    //     items: [...],
+    //     address: {...}
     //   }
     // }
     
     if (!response.data.success) {
+      console.error('❌ Payment verification failed:', response.data.message);
       throw new Error(response.data.message || 'Payment verification failed');
     }
     
+    if (!response.data.order || !response.data.orderId) {
+      console.error('❌ Invalid response - missing order data');
+      throw new Error('Invalid response from backend - order not created');
+    }
+
+    console.log('✅ Payment verified successfully!');
+    console.log('   MongoDB Order ID:', response.data.orderId);
+    console.log('   Order Number:', response.data.order.order_number);
+    console.log('   Payment Status:', response.data.order.payment_status);
+    console.log('   Shipping Status:', response.data.order.shipping_status);
+    
     return response.data;
   } catch (error) {
-    console.error('❌ Payment verification failed:', error);
-    console.error('❌ Error response:', error.response?.data);
+    console.error('❌ Payment verification failed');
+    console.error('❌ Error details:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status,
+      endpoint: '/api/payment/verify-payment'
+    });
     
     if (error.response?.data?.message) {
       throw new Error(error.response.data.message);
@@ -294,10 +368,30 @@ export const verifyPayment = async (paymentData) => {
  */
 export const processPayment = async (orderData) => {
   try {
+    console.log('🚀 Starting payment process...');
+    console.log('📋 Order data:', {
+      amount: orderData.amount,
+      cartItemCount: orderData.cart?.length,
+      hasAddress: !!orderData.staticAddress
+    });
+
     // Step 1: Create Razorpay order
+    console.log('📝 Step 1: Creating order in backend...');
     const razorpayOrder = await createRazorpayOrder(orderData);
+    
+    if (!razorpayOrder || !razorpayOrder.id) {
+      throw new Error('Failed to create order - invalid response from backend');
+    }
+
+    console.log('✅ Order created:', {
+      razorpay_order_id: razorpayOrder.id,
+      amount_paise: razorpayOrder.amount_paise,
+      mongodb_id: razorpayOrder.order?._id
+    });
 
     // Step 2: Open Razorpay payment UI
+    console.log('💳 Step 2: Opening Razorpay payment dialog...');
+    
     return new Promise((resolve, reject) => {
       initiateRazorpayPayment({
         orderId: razorpayOrder.id,
@@ -306,12 +400,27 @@ export const processPayment = async (orderData) => {
         
         onSuccess: async (paymentResponse) => {
           try {
+            console.log('✅ Payment completed by user');
+            console.log('🔐 Step 3: Verifying payment with backend...');
+            
             // Step 3: Verify payment (this also creates Shiprocket order in background)
             const verificationResult = await verifyPayment(paymentResponse);
             
+            if (!verificationResult.success) {
+              throw new Error(verificationResult.message || 'Payment verification failed');
+            }
+
+            console.log('✅ Payment verified successfully!');
+            console.log('📦 Order details:', {
+              orderId: verificationResult.orderId,
+              orderNumber: verificationResult.order?.order_number,
+              payment_status: verificationResult.order?.payment_status,
+              shipping_status: verificationResult.order?.shipping_status
+            });
+            
             // Step 4: Clear cart ONLY after successful verification
             try {
-              console.log('🗑️ Clearing cart after successful payment...');
+              console.log('🗑️ Step 4: Clearing cart after successful payment...');
               
               // Clear backend cart
               const authToken = localStorage.getItem('authToken') || 
@@ -333,8 +442,10 @@ export const processPayment = async (orderData) => {
               }
             } catch (cartError) {
               // Don't fail the payment if cart clearing fails
-              console.warn('⚠️ Failed to clear cart:', cartError);
+              console.warn('⚠️ Failed to clear cart (non-critical):', cartError);
             }
+            
+            console.log('✅ Payment process completed successfully!');
             
             // Return formatted response matching Address.jsx expectations
             resolve({
@@ -348,17 +459,24 @@ export const processPayment = async (orderData) => {
               payment_id: paymentResponse.razorpay_payment_id
             });
           } catch (error) {
+            console.error('❌ Error in payment success handler:', error);
             reject(error);
           }
         },
         
         onError: (error) => {
+          console.error('❌ Payment error:', error);
           reject(error);
         }
       });
     });
   } catch (error) {
     console.error('❌ Payment process failed:', error);
+    console.error('❌ Error details:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status
+    });
     throw error;
   }
 };

@@ -124,14 +124,8 @@ const Cart = () => {
         console.log('📏 Available sizes:', productData.sizes);
         console.log('📏 Looking for size:', sizeString);
         
-        // PRIORITY 1: Try to use the price directly from cart item (backend should send this)
-        if (item.price && item.price > 0) {
-          itemPrice = item.price;
-          console.log('💰 Using cart item price:', itemPrice);
-        }
-        
-        // PRIORITY 2: Try to find size-specific pricing from the sizes array
-        else if (productData.sizes && Array.isArray(productData.sizes)) {
+        // PRIORITY 1: Try to find size-specific pricing from the sizes array (MOST ACCURATE)
+        if (productData.sizes && Array.isArray(productData.sizes)) {
           const sizeData = productData.sizes.find(s => 
             s.size === sizeString || 
             s.label === sizeString || 
@@ -151,18 +145,7 @@ const Cart = () => {
           }
         }
         
-        // PRIORITY 3: Try product-level prices
-        if (!itemPrice) {
-          itemPrice = productData.sellingPrice || 
-                     productData.salePrice ||
-                     productData.regularPrice ||
-                     productData.price || 
-                     productData.mrp ||
-                     0;
-          console.log('💰 Using product-level price:', itemPrice);
-        }
-        
-        // PRIORITY 4: Check if there's a sizeId reference and get price from that
+        // PRIORITY 2: Check if there's a sizeId reference and get price from that
         if (!itemPrice && item.sizeId) {
           const sizeById = productData.sizes?.find(s => s._id === item.sizeId || s.id === item.sizeId);
           if (sizeById) {
@@ -174,6 +157,23 @@ const Cart = () => {
                        0;
             console.log('💰 Found price by sizeId:', itemPrice);
           }
+        }
+        
+        // PRIORITY 3: Try product-level prices
+        if (!itemPrice) {
+          itemPrice = productData.sellingPrice || 
+                     productData.salePrice ||
+                     productData.regularPrice ||
+                     productData.price || 
+                     productData.mrp ||
+                     0;
+          console.log('💰 Using product-level price:', itemPrice);
+        }
+        
+        // PRIORITY 4: Last resort - use cart item price (may be outdated/incorrect)
+        if (!itemPrice && item.price && item.price > 0) {
+          itemPrice = item.price;
+          console.log('⚠️ Using cart item price as fallback:', itemPrice);
         }
         
         console.log('💵 FINAL PRICE SELECTED:', itemPrice);

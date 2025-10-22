@@ -475,37 +475,38 @@ export const wishlistAPI = {
 
 /**
  * Address Management API endpoints
+ * UPDATED: Match backend implementation (Oct 22, 2025)
+ * Backend uses different URL patterns and field names
  */
 export const addressAPI = {
   /**
    * Get all user addresses
+   * BACKEND ENDPOINT: GET /address/user (not /address)
    */
-  getAll: () => api.get('/address'),
+  getAll: () => api.get('/address/user'),
 
   /**
    * Add new address
+   * BACKEND ENDPOINT: POST /address/createAddress (not /address)
    * @param {Object} data - Address data
+   * Backend expects: phoneNumber, pinCode, type instead of phone, pin, isDefault
    */
-  create: (data) => api.post('/address', data),
+  create: (data) => api.post('/address/createAddress', data),
 
   /**
    * Update address
+   * BACKEND ENDPOINT: PATCH /address/updateById/:id (not PUT /address/:id)
    * @param {string} id - Address ID
    * @param {Object} data - Updated address data
    */
-  update: (id, data) => api.put(`/address/${id}`, data),
+  update: (id, data) => api.patch(`/address/updateById/${id}`, data),
 
   /**
    * Delete address
+   * BACKEND ENDPOINT: DELETE /address/deleteById/:id (not /address/:id)
    * @param {string} id - Address ID
    */
-  delete: (id) => api.delete(`/address/${id}`),
-
-  /**
-   * Set default address
-   * @param {string} id - Address ID
-   */
-  setDefault: (id) => api.put(`/address/${id}/default`),
+  delete: (id) => api.delete(`/address/deleteById/${id}`),
 };
 
 /**
@@ -560,9 +561,28 @@ export const orderAPI = {
 
   /**
    * Cancel order
+   * BACKEND ENDPOINT: POST /orders/cancel/:order_id (not /orders/:id/cancel)
    * @param {string} id - Order ID
+   * @param {Object} data - Optional cancellation data (reason)
    */
-  cancel: (id) => api.put(`/orders/${id}/cancel`),
+  cancel: (id, data = {}) => api.post(`/orders/cancel/${id}`, data),
+
+  /**
+   * Calculate order summary (subtotal, shipping, taxes, total)
+   * @param {Object} data - Order calculation data
+   * @param {Array} data.items - Cart items with product IDs, quantities, sizes
+   * @param {string} data.pinCode - Delivery PIN code (optional)
+   * @param {string} data.promoCode - Promo code (optional)
+   */
+  calculateSummary: (data) => api.post('/orders/calculate-summary', data),
+
+  /**
+   * Get delivery estimate for PIN code
+   * @param {Object} params - Delivery estimate params
+   * @param {string} params.pinCode - Delivery PIN code
+   * @param {Array} params.items - Cart items (optional)
+   */
+  getDeliveryEstimate: (params) => api.get('/orders/delivery-estimate', { params }),
 };
 
 /**
@@ -606,6 +626,8 @@ export const reviewAPI = {
 
 /**
  * Promo Codes API endpoints
+ * UPDATED: Match backend implementation (Oct 22, 2025)
+ * Backend uses /promocode (singular) not /promocodes (plural)
  */
 export const promoAPI = {
   /**
@@ -614,12 +636,19 @@ export const promoAPI = {
    * @param {string} data.code - Promo code
    * @param {number} data.amount - Order amount
    */
-  validate: (data) => api.post('/promocodes/validate', data),
+  validate: (data) => api.post('/promocode/validate', data),
 
   /**
-   * Get available promo codes
+   * Get available promo codes for user
+   * BACKEND ENDPOINT: GET /promocode/user/available (requires auth)
    */
-  getAvailable: () => api.get('/promocodes/available'),
+  getAvailable: () => api.get('/promocode/user/available'),
+  
+  /**
+   * Get public promo codes (no auth required)
+   * BACKEND ENDPOINT: GET /promocode/public
+   */
+  getPublic: () => api.get('/promocode/public'),
 };
 
 /**
