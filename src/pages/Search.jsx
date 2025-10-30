@@ -94,16 +94,17 @@ function Search() {
   };
 
   return (
-    <div className="px-4 min-h-screen">
-      <h1 className="my-8 text-center font-bold text-2xl">SEARCH OUR SITE</h1>
+    <div className="px-4 sm:px-6 md:px-8 min-h-screen">
+      <h1 className="my-6 sm:my-8 text-center font-bold text-xl sm:text-2xl">SEARCH OUR SITE</h1>
       
       {/* Search Bar */}
-      <form onSubmit={handleSearchSubmit} className="flex justify-center items-center gap-3 mb-8">
-        <button type="submit" className="cursor-pointer">
+      <form onSubmit={handleSearchSubmit} className="flex justify-center items-center gap-2 sm:gap-3 mb-6 sm:mb-8 px-2">
+        <button type="submit" className="cursor-pointer flex-shrink-0">
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="24"
-            height="24"
+            width="20"
+            height="20"
+            className="sm:w-6 sm:h-6"
             viewBox="0 0 24 24"
             fill="none"
           >
@@ -116,9 +117,9 @@ function Search() {
             />
           </svg>
         </button>
-        <div className="border-b border-black pb-1">
+        <div className="border-b border-black pb-1 flex-1 max-w-md">
           <input
-            className="text-black border-none placeholder-black outline-none focus:outline-none bg-transparent w-64 py-1"
+            className="text-black border-none placeholder-black outline-none focus:outline-none bg-transparent w-full py-1 text-sm sm:text-base"
             placeholder="Search for products..."
             type="text"
             value={searchQuery}
@@ -129,31 +130,31 @@ function Search() {
       </form>
 
       {/* Search Results Section */}
-      <div className="mb-8">
+      <div className="mb-6 sm:mb-8 px-2">
         {loading ? (
-          <div className="text-center">
+          <div className="text-center py-8">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-black"></div>
-            <p className="mt-4 text-gray-600">Searching...</p>
+            <p className="mt-4 text-gray-600 text-sm sm:text-base">Searching...</p>
           </div>
         ) : error ? (
-          <div className="text-center text-red-600">
+          <div className="text-center text-red-600 text-sm sm:text-base px-4">
             <p>{error}</p>
           </div>
         ) : hasSearched && searchQuery ? (
           <>
-            <h3 className="mb-4 font-semibold text-center">
+            <h3 className="mb-4 font-semibold text-center text-sm sm:text-base px-4">
               {searchResults.length > 0 
                 ? `SEARCH RESULTS FOR "${searchQuery.toUpperCase()}"` 
                 : `NO RESULTS FOUND FOR "${searchQuery.toUpperCase()}"`}
             </h3>
             {searchResults.length > 0 && (
-              <p className="mb-8 text-center text-gray-600">
+              <p className="mb-6 sm:mb-8 text-center text-gray-600 text-xs sm:text-sm">
                 Found {searchResults.length} {searchResults.length === 1 ? "product" : "products"}
               </p>
             )}
           </>
         ) : (
-          <div className="text-center text-gray-600">
+          <div className="text-center text-gray-600 text-sm sm:text-base">
             <p>Enter a search term to find products</p>
           </div>
         )}
@@ -161,7 +162,7 @@ function Search() {
 
       {/* Product Cards Grid */}
       {searchResults.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-6 px-4 pb-12">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 px-2 sm:px-4 pb-8 sm:pb-12">
           {searchResults.map((product) => (
             <ProductCard
               key={product._id || product.id}
@@ -177,9 +178,9 @@ function Search() {
 
       {/* Empty State */}
       {hasSearched && searchResults.length === 0 && !loading && !error && (
-        <div className="text-center py-12">
+        <div className="text-center py-8 sm:py-12 px-4">
           <svg
-            className="mx-auto h-24 w-24 text-gray-400 mb-4"
+            className="mx-auto h-16 w-16 sm:h-24 sm:w-24 text-gray-400 mb-4"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -191,8 +192,8 @@ function Search() {
               d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
             />
           </svg>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">No products found</h3>
-          <p className="text-gray-600">
+          <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">No products found</h3>
+          <p className="text-gray-600 text-sm sm:text-base">
             Try searching with different keywords or check your spelling
           </p>
         </div>

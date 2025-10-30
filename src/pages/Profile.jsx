@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import nikeimg from "../assets/Nike.png";
-import nikeShoeimg from "../assets/NikeShoe.png";
-import salepic from "../assets/salepic.png";
 import useUser from '../hooks/useUser';
 import { useNavigate } from 'react-router';
-import { wishlistAPI } from '../services/apiEndpoints';
+import { wishlistAPI, recommendationAPI } from '../services/apiEndpoints';
 import Card from '../components/Card';
 import { getAllAddresses, createAddress, updateAddress, deleteAddress, setDefaultAddress, validateAddress } from '../services/addressService';
 import { getUserOrders } from '../services/orderService';
+import { logout } from '../services/authService';
 
 // Simple Toast Notification Component
 const Toast = ({ message, type = 'success', onClose }) => {
@@ -29,6 +27,12 @@ const Toast = ({ message, type = 'success', onClose }) => {
   );
 };
 
+Toast.propTypes = {
+  message: PropTypes.string.isRequired,
+  type: PropTypes.oneOf(['success', 'error']),
+  onClose: PropTypes.func.isRequired,
+};
+
 const Profile = () => {
   const [activeTab, setActiveTab] = useState('Profile');
   const { user, loading, error, isAuthenticated, refreshUser } = useUser();
@@ -45,10 +49,14 @@ const Profile = () => {
 
   const tabs = ['Profile', 'Orders', 'Favourite', 'Inbox', 'Setting'];
 
+  const handleEditClick = () => {
+    setActiveTab('Setting');
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'Profile':
-        return <ProfileContent user={user} loading={loading} />;
+        return <ProfileContent user={user} loading={loading} onEditClick={handleEditClick} />;
       case 'Orders':
         return <OrdersContent />;
       case 'Favourite':
@@ -58,22 +66,22 @@ const Profile = () => {
       case 'Setting':
         return <SettingContent user={user} loading={loading} />;
       default:
-        return <ProfileContent user={user} loading={loading} />;
+        return <ProfileContent user={user} loading={loading} onEditClick={handleEditClick} />;
     }
   };
 
   return (
     <div className="max-h-full w-full relative z-0">
       {/* Main Container with Shadow */}
-      <div className="max-w-6xl mx-auto bg-white shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)] rounded-lg p-8 m-8 min-h-[600px]">
+      <div className="max-w-6xl mx-auto bg-white shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)] rounded-lg p-4 sm:p-6 md:p-8 m-4 sm:m-6 md:m-8 min-h-[600px]">
         
         {/* Tab Navigation */}
-        <div className="flex justify-center gap-8 mb-8 border-b border-gray-200">
+        <div className="flex justify-start sm:justify-center gap-4 sm:gap-6 md:gap-8 mb-6 sm:mb-8 border-b border-gray-200 overflow-x-auto pb-0">
           {tabs.map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`pb-4 px-2 text-lg font-medium transition-colors ${
+              className={`pb-3 sm:pb-4 px-1 sm:px-2 text-sm sm:text-base md:text-lg font-medium transition-colors whitespace-nowrap ${
                 activeTab === tab
                   ? 'text-black border-b-2 border-black'
                   : 'text-gray-500 hover:text-gray-700'
@@ -92,7 +100,156 @@ const Profile = () => {
 };
 
 // Profile Tab Content
-const ProfileContent = ({ user, loading }) => {
+const ProfileContent = ({ user, loading, onEditClick }) => {
+  const navigate = useNavigate();
+  
+  // States for dynamic recommendations
+  const [newArrivals, setNewArrivals] = useState([]);
+  const [trendingProducts, setTrendingProducts] = useState([]);
+  const [forYouProducts, setForYouProducts] = useState([]);
+  const [loadingRecommendations, setLoadingRecommendations] = useState({
+    newArrivals: true,
+    trending: true,
+    forYou: true
+  });
+
+  const handleSignOut = async () => {
+    try {
+      await logout();
+      navigate('/login');
+    } catch (error) {
+      console.error('Sign out error:', error);
+      // Still navigate to login even if there's an error
+      navigate('/login');
+    }
+  };
+
+  // Fetch recommendations from backend
+  useEffect(() => {
+    const fetchRecommendations = async () => {
+      console.log('🔄 Fetching recommendations...');
+      
+      try {
+        // Fetch New Arrivals
+        console.log('📥 Fetching new arrivals...');
+        const newArrivalsResponse = await recommendationAPI.getNewArrivals({ limit: 6 });
+        console.log('✅ New arrivals response:', newArrivalsResponse);
+        console.log('📋 Full response data:', JSON.stringify(newArrivalsResponse.data, null, 2));
+        
+        // Check if backend says items exist but aren't returned
+        const totalCount = newArrivalsResponse.data?.totalCount || 0;
+        console.log(`🔢 Total items available: ${totalCount}`);
+        
+        // Try different possible data structures
+        let newArrivalsData = [];
+        if (newArrivalsResponse.data?.data?.items && Array.isArray(newArrivalsResponse.data.data.items)) {
+          newArrivalsData = newArrivalsResponse.data.data.items;
+        } else if (newArrivalsResponse.data?.items && Array.isArray(newArrivalsResponse.data.items)) {
+          newArrivalsData = newArrivalsResponse.data.items;
+        } else if (newArrivalsResponse.data?.data && Array.isArray(newArrivalsResponse.data.data)) {
+          newArrivalsData = newArrivalsResponse.data.data;
+        } else if (Array.isArray(newArrivalsResponse.data)) {
+          newArrivalsData = newArrivalsResponse.data;
+        }
+        
+        console.log('📦 New arrivals data:', newArrivalsData);
+        
+        if (totalCount > 0 && newArrivalsData.length === 0) {
+          console.warn(`⚠️ Backend reports ${totalCount} items exist but returned empty array!`);
+          console.warn('⚠️ This is a BACKEND BUG - items exist but are not being returned in the response');
+        }
+        
+        setNewArrivals(newArrivalsData);
+        setLoadingRecommendations(prev => ({ ...prev, newArrivals: false }));
+      } catch (error) {
+        console.error('❌ Error fetching new arrivals:', error);
+        console.error('Error details:', error.response?.data || error.message);
+        setNewArrivals([]); // Ensure empty array on error
+        setLoadingRecommendations(prev => ({ ...prev, newArrivals: false }));
+      }
+
+      try {
+        // Fetch Trending Products
+        console.log('📥 Fetching trending products...');
+        const trendingResponse = await recommendationAPI.getTrending({ limit: 6 });
+        console.log('✅ Trending response:', trendingResponse);
+        console.log('📋 Full response data:', JSON.stringify(trendingResponse.data, null, 2));
+        
+        // Check if backend says items exist but aren't returned
+        const totalCount = trendingResponse.data?.totalCount || 0;
+        console.log(`🔢 Total items available: ${totalCount}`);
+        
+        // Try different possible data structures
+        let trendingData = [];
+        if (trendingResponse.data?.data?.items && Array.isArray(trendingResponse.data.data.items)) {
+          trendingData = trendingResponse.data.data.items;
+        } else if (trendingResponse.data?.items && Array.isArray(trendingResponse.data.items)) {
+          trendingData = trendingResponse.data.items;
+        } else if (trendingResponse.data?.data && Array.isArray(trendingResponse.data.data)) {
+          trendingData = trendingResponse.data.data;
+        } else if (Array.isArray(trendingResponse.data)) {
+          trendingData = trendingResponse.data;
+        }
+        
+        console.log('📦 Trending data:', trendingData);
+        
+        if (totalCount > 0 && trendingData.length === 0) {
+          console.warn(`⚠️ Backend reports ${totalCount} items exist but returned empty array!`);
+          console.warn('⚠️ This is a BACKEND BUG - items exist but are not being returned in the response');
+        }
+        
+        setTrendingProducts(trendingData);
+        setLoadingRecommendations(prev => ({ ...prev, trending: false }));
+      } catch (error) {
+        console.error('❌ Error fetching trending products:', error);
+        console.error('Error details:', error.response?.data || error.message);
+        setTrendingProducts([]); // Ensure empty array on error
+        setLoadingRecommendations(prev => ({ ...prev, trending: false }));
+      }
+
+      try {
+        // Fetch For You Products
+        console.log('📥 Fetching for you products...');
+        const forYouResponse = await recommendationAPI.getForYou({ limit: 6 });
+        console.log('✅ For you response:', forYouResponse);
+        console.log('📋 Full response data:', JSON.stringify(forYouResponse.data, null, 2));
+        
+        // Check if backend says items exist but aren't returned
+        const totalCount = forYouResponse.data?.totalCount || 0;
+        console.log(`🔢 Total items available: ${totalCount}`);
+        
+        // Try different possible data structures
+        let forYouData = [];
+        if (forYouResponse.data?.data?.items && Array.isArray(forYouResponse.data.data.items)) {
+          forYouData = forYouResponse.data.data.items;
+        } else if (forYouResponse.data?.items && Array.isArray(forYouResponse.data.items)) {
+          forYouData = forYouResponse.data.items;
+        } else if (forYouResponse.data?.data && Array.isArray(forYouResponse.data.data)) {
+          forYouData = forYouResponse.data.data;
+        } else if (Array.isArray(forYouResponse.data)) {
+          forYouData = forYouResponse.data;
+        }
+        
+        console.log('📦 For you data:', forYouData);
+        
+        if (totalCount > 0 && forYouData.length === 0) {
+          console.warn(`⚠️ Backend reports ${totalCount} items exist but returned empty array!`);
+          console.warn('⚠️ This is a BACKEND BUG - items exist but are not being returned in the response');
+        }
+        
+        setForYouProducts(forYouData);
+        setLoadingRecommendations(prev => ({ ...prev, forYou: false }));
+      } catch (error) {
+        console.error('❌ Error fetching for you products:', error);
+        console.error('Error details:', error.response?.data || error.message);
+        setForYouProducts([]); // Ensure empty array on error
+        setLoadingRecommendations(prev => ({ ...prev, forYou: false }));
+      }
+    };
+
+    fetchRecommendations();
+  }, []);
+
   if (loading) {
     return (
       <div className="flex justify-center items-center py-12">
@@ -120,106 +277,105 @@ const ProfileContent = ({ user, loading }) => {
   return (
     <div>
       {/* Profile Header Section */}
-      <div className="flex justify-between items-start mb-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start mb-6 sm:mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold mb-2">{username}</h1>
-          <p className="text-gray-600 mb-4">Profile Display</p>
-          <p className="text-gray-700 font-medium">Member since</p>
-          <p className="text-gray-700 font-medium">{memberSince}</p>
+          <h1 className="text-xl sm:text-2xl font-bold mb-2">{username}</h1>
+          <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">Profile Display</p>
+          <p className="text-sm sm:text-base text-gray-700 font-medium">Member since</p>
+          <p className="text-sm sm:text-base text-gray-700 font-medium">{memberSince}</p>
         </div>
-        <button className="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50">
-          Edit
-        </button>
+        <div className="flex flex-col gap-2 self-start sm:self-auto">
+          <button 
+            onClick={onEditClick}
+            className="px-4 py-2 border border-gray-300 rounded-md text-sm hover:bg-gray-50"
+          >
+            Edit
+          </button>
+          <button 
+            onClick={handleSignOut}
+            className="px-4 py-2 bg-red-600 text-white rounded-md text-sm hover:bg-red-700 transition-colors"
+          >
+            Sign Out
+          </button>
+        </div>
       </div>
 
-      {/* Browse All Section */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-medium">Browse All</h2>
-          <div className="flex gap-2">
-            <button className="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M15.5256 18.966L8.55859 12L15.5256 5.03296" stroke="#9E9EA0" strokeWidth="1.5" />
-              </svg>
-            </button>
-            <button className="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M8.47461 18.966L15.4406 12L8.47461 5.03296" stroke="#9E9EA0" strokeWidth="1.5" />
-              </svg>
-            </button>
-          </div>
+      {/* New Arrivals Section */}
+      <div className="mb-6 sm:mb-8">
+        <div className="flex justify-between items-center mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl md:text-2xl font-medium">New Arrivals</h2>
         </div>
         
-        <div className="flex justify-center gap-4">
-          <div className="w-[29%] flex flex-col gap-4">
-            <img className="w-full" src={nikeimg} alt="nikeimg" />
-            <p>e Court</p>
+        {loadingRecommendations.newArrivals ? (
+          <div className="flex justify-center items-center py-8">
+            <div className="text-gray-600">Loading new arrivals...</div>
           </div>
-          <div className="w-[29%] flex flex-col gap-4">
-            <img className="w-full" src={nikeimg} alt="nikeimg" />
-            <p>Nike Mercurial Vapor 16 Elite x Air Max 95 SE</p>
+        ) : !Array.isArray(newArrivals) || newArrivals.length === 0 ? (
+          <div className="flex justify-center items-center py-8">
+            <p className="text-gray-500">No new arrivals available</p>
           </div>
-          <div className="w-[29%] flex flex-col gap-4">
-            <img className="w-full" src={nikeimg} alt="nikeimg" />
-            <p>Shox TL</p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+            {newArrivals.map((product) => (
+              <Card key={product._id} product={product} />
+            ))}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Trending Now Section */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-medium">Trending Now</h2>
-          <div className="flex gap-2">
-            <button className="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M15.5256 18.966L8.55859 12L15.5256 5.03296" stroke="#9E9EA0" strokeWidth="1.5" />
-              </svg>
-            </button>
-            <button className="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M8.47461 18.966L15.4406 12L8.47461 5.03296" stroke="#9E9EA0" strokeWidth="1.5" />
-              </svg>
-            </button>
-          </div>
+      <div className="mb-6 sm:mb-8">
+        <div className="flex justify-between items-center mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl md:text-2xl font-medium">Trending Now</h2>
         </div>
         
-        <div className="flex justify-center gap-4">
-          <ProductCard title="Women's Air Max 1 '86 Original" price="Rs 2000" />
-          <ProductCard title="Women's Air Max 1 '86 Original" price="Rs 2000" />
-          <ProductCard title="Women's Air Max 1 '86 Original" price="Rs 2000" />
-        </div>
+        {loadingRecommendations.trending ? (
+          <div className="flex justify-center items-center py-8">
+            <div className="text-gray-600">Loading trending products...</div>
+          </div>
+        ) : !Array.isArray(trendingProducts) || trendingProducts.length === 0 ? (
+          <div className="flex justify-center items-center py-8">
+            <p className="text-gray-500">No trending products available</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+            {trendingProducts.map((product) => (
+              <Card key={product._id} product={product} />
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Featured Section */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-medium">Featured</h2>
-          <div className="flex gap-2">
-            <button className="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M15.5256 18.966L8.55859 12L15.5256 5.03296" stroke="#9E9EA0" strokeWidth="1.5" />
-              </svg>
-            </button>
-            <button className="p-2">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M8.47461 18.966L15.4406 12L8.47461 5.03296" stroke="#9E9EA0" strokeWidth="1.5" />
-              </svg>
-            </button>
-          </div>
+      {/* For You Section */}
+      <div className="mb-6 sm:mb-8">
+        <div className="flex justify-between items-center mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl md:text-2xl font-medium">For You</h2>
         </div>
         
-        <div className="grid grid-cols-3 gap-4">
-          <Card />
-          <Card />
-          <Card />
-          <Card />
-          <Card />
-          <Card />
-        </div>
+        {loadingRecommendations.forYou ? (
+          <div className="flex justify-center items-center py-8">
+            <div className="text-gray-600">Loading recommendations...</div>
+          </div>
+        ) : !Array.isArray(forYouProducts) || forYouProducts.length === 0 ? (
+          <div className="flex justify-center items-center py-8">
+            <p className="text-gray-500">No recommendations available</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
+            {forYouProducts.map((product) => (
+              <Card key={product._id} product={product} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
+};
+
+ProfileContent.propTypes = {
+  user: PropTypes.object,
+  loading: PropTypes.bool,
+  onEditClick: PropTypes.func.isRequired,
 };
 
 // Orders Tab Content
@@ -248,10 +404,10 @@ const OrdersContent = () => {
 
   if (isLoading) {
     return (
-      <div className="text-center py-12">
-        <h2 className="text-2xl font-bold mb-8 text-left">Orders</h2>
-        <div className="flex justify-center items-center h-64">
-          <div className="text-lg text-gray-600">Loading orders...</div>
+      <div className="text-center py-8 sm:py-12">
+        <h2 className="text-xl sm:text-2xl font-bold mb-6 sm:mb-8 text-left px-4 sm:px-0">Orders</h2>
+        <div className="flex justify-center items-center h-48 sm:h-64">
+          <div className="text-base sm:text-lg text-gray-600">Loading orders...</div>
         </div>
       </div>
     );
@@ -259,13 +415,13 @@ const OrdersContent = () => {
 
   if (error) {
     return (
-      <div className="text-center py-12">
-        <h2 className="text-2xl font-bold mb-8 text-left">Orders</h2>
-        <div className="flex flex-col items-center justify-center h-64">
-          <p className="text-red-500 text-lg mb-4">{error}</p>
+      <div className="text-center py-8 sm:py-12">
+        <h2 className="text-xl sm:text-2xl font-bold mb-6 sm:mb-8 text-left px-4 sm:px-0">Orders</h2>
+        <div className="flex flex-col items-center justify-center h-48 sm:h-64 px-4">
+          <p className="text-red-500 text-base sm:text-lg mb-4">{error}</p>
           <button
             onClick={fetchOrders}
-            className="px-6 py-2 bg-black text-white rounded hover:bg-gray-800"
+            className="px-4 sm:px-6 py-2 bg-black text-white text-sm sm:text-base rounded hover:bg-gray-800"
           >
             Retry
           </button>
@@ -276,28 +432,28 @@ const OrdersContent = () => {
 
   if (!orders || orders.length === 0) {
     return (
-      <div className="text-center py-12">
-        <h2 className="text-2xl font-bold mb-8 text-left">Orders</h2>
-        <div className="flex flex-col items-center justify-center h-64">
-          <p className="text-gray-500 text-lg">You don't have any orders yet.</p>
+      <div className="text-center py-8 sm:py-12">
+        <h2 className="text-xl sm:text-2xl font-bold mb-6 sm:mb-8 text-left px-4 sm:px-0">Orders</h2>
+        <div className="flex flex-col items-center justify-center h-48 sm:h-64 px-4">
+          <p className="text-gray-500 text-base sm:text-lg">You don&apos;t have any orders yet.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="py-12">
-      <h2 className="text-2xl font-bold mb-8">Orders</h2>
-      <div className="space-y-4">
+    <div className="py-8 sm:py-12 px-2 sm:px-0">
+      <h2 className="text-xl sm:text-2xl font-bold mb-6 sm:mb-8">Orders</h2>
+      <div className="space-y-3 sm:space-y-4">
         {orders.map((order) => (
           <div
             key={order._id}
-            className="border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow"
+            className="border border-gray-200 rounded-lg p-4 sm:p-6 hover:shadow-md transition-shadow"
           >
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <p className="text-sm text-gray-500">Order ID</p>
-                <p className="font-medium">{order.orderId || order._id}</p>
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-3 sm:gap-0 mb-4">
+              <div className="w-full sm:w-auto">
+                <p className="text-xs sm:text-sm text-gray-500">Order ID</p>
+                <p className="font-medium text-sm sm:text-base break-all sm:break-normal">{order.orderId || order._id}</p>
               </div>
               <div>
                 <span
@@ -381,15 +537,41 @@ const FavouriteContent = () => {
       setIsLoading(true);
       setError(null);
       
+      console.log('🔄 Fetching wishlist from backend...');
       const response = await wishlistAPI.get();
-      console.log('📋 Wishlist response:', response.data);
+      console.log('📋 Wishlist response:', response);
+      console.log('📋 Wishlist response.data:', response.data);
       
-      // Backend returns wishlist items with itemId populated
-      const items = response.data?.data?.items || response.data?.items || [];
+      // Handle different response structures from backend
+      let items = [];
+      
+      if (response.data?.data?.items) {
+        items = response.data.data.items;
+        console.log('✅ Found items in data.data.items:', items.length);
+      } else if (response.data?.items) {
+        items = response.data.items;
+        console.log('✅ Found items in data.items:', items.length);
+      } else if (response.data?.data && Array.isArray(response.data.data)) {
+        items = response.data.data;
+        console.log('✅ Found items in data.data (array):', items.length);
+      } else if (Array.isArray(response.data)) {
+        items = response.data;
+        console.log('✅ Found items in data (array):', items.length);
+      } else {
+        console.log('⚠️ No items found in response');
+      }
+      
+      console.log('📦 Final wishlist items:', items);
       setWishlistItems(items);
     } catch (err) {
       console.error('❌ Error fetching wishlist:', err);
-      setError(err.response?.data?.message || 'Failed to load wishlist');
+      console.error('❌ Error response:', err.response);
+      
+      if (err.response?.status === 401) {
+        setError('Please login to view your favourites');
+      } else {
+        setError(err.response?.data?.message || 'Failed to load wishlist');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -448,23 +630,37 @@ const FavouriteContent = () => {
   }
 
   return (
-    <div className="py-12">
-      <h2 className="text-2xl font-bold mb-8">Favourites</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+    <div className="py-6 md:py-12">
+      <h2 className="text-xl md:text-2xl font-bold mb-6 md:mb-8">Favourites ({wishlistItems.length})</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
         {wishlistItems.map((item) => {
           // Handle different data structures from backend
           const product = item.itemId || item;
           
+          // Extract image URL
+          const imageUrl = product?.images?.[0]?.url || product?.images?.[0] || '';
+          
+          console.log('🎨 Rendering wishlist item:', {
+            itemId: item._id,
+            productId: product._id,
+            productName: product.itemName || product.productName,
+            imageUrl
+          });
+          
           return (
-            <div key={item._id || product._id} className="relative">
-              <Card source="wishlist" product={product} />
+            <div key={item._id || product._id} className="relative group">
+              <Card 
+                source={imageUrl} 
+                product={product} 
+              />
+              {/* Remove button - only visible on hover */}
               <button
                 onClick={() => handleRemoveFromWishlist(item._id)}
-                className="absolute top-2 right-2 bg-white rounded-full p-2 shadow-md hover:bg-red-50 transition-colors"
-                title="Remove from wishlist"
+                className="absolute top-2 right-2 bg-white rounded-full p-2 shadow-md hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100 z-10"
+                title="Remove from favourites"
               >
                 <svg 
-                  className="w-5 h-5 text-red-500" 
+                  className="w-4 h-4 md:w-5 md:h-5 text-red-500" 
                   fill="currentColor" 
                   viewBox="0 0 20 20"
                 >
@@ -548,22 +744,36 @@ const SettingContent = ({ user, loading }) => {
   };
 
   return (
-    <div className="flex gap-8 py-4">
+    <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 py-4">
       {/* Left Navigation */}
-      <div className="w-1/3 space-y-2">
-        {settingPages.map((page) => (
-          <button
-            key={page}
-            onClick={() => setActiveSettingPage(page)}
-            className={`w-full text-left py-3 px-4 rounded transition-colors ${
-              activeSettingPage === page
-                ? 'bg-gray-100 font-medium text-black'
-                : 'text-gray-600 hover:bg-gray-50'
-            }`}
+      <div className="w-full lg:w-1/3 space-y-2">
+        <div className="lg:hidden mb-4">
+          <label className="block text-sm font-medium mb-2">Settings Menu</label>
+          <select 
+            value={activeSettingPage}
+            onChange={(e) => setActiveSettingPage(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md bg-white"
           >
-            {page}
-          </button>
-        ))}
+            {settingPages.map((page) => (
+              <option key={page} value={page}>{page}</option>
+            ))}
+          </select>
+        </div>
+        <div className="hidden lg:block space-y-2">
+          {settingPages.map((page) => (
+            <button
+              key={page}
+              onClick={() => setActiveSettingPage(page)}
+              className={`w-full text-left py-3 px-4 rounded transition-colors text-sm lg:text-base ${
+                activeSettingPage === page
+                  ? 'bg-gray-100 font-medium text-black'
+                  : 'text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {page}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Right Content */}
@@ -572,6 +782,11 @@ const SettingContent = ({ user, loading }) => {
       </div>
     </div>
   );
+};
+
+SettingContent.propTypes = {
+  user: PropTypes.object,
+  loading: PropTypes.bool,
 };
 
 // Account Details Page
@@ -674,10 +889,10 @@ const AccountDetailsPage = ({ user }) => {
         />
       )}
       
-      <h2 className="text-xl font-semibold mb-4">What&apos;s your contact information?</h2>
+      <h2 className="text-lg sm:text-xl font-semibold mb-4">What&apos;s your contact information?</h2>
       
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex gap-4">
+        <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
             <label className="block text-sm font-medium mb-1">Email</label>
             <input
@@ -720,7 +935,7 @@ const AccountDetailsPage = ({ user }) => {
             <label className="text-sm font-medium">Other Details</label>
           </div>
           
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <label className="block text-xs text-gray-500 mb-1">Date of Birth</label>
               <input
@@ -752,7 +967,7 @@ const AccountDetailsPage = ({ user }) => {
           </div>
         </div>
 
-        <div className="flex gap-2 mt-4">
+        <div className="flex flex-col sm:flex-row gap-2 mt-4">
           {!isEditing ? (
             <button 
               type="button"
@@ -796,6 +1011,10 @@ const AccountDetailsPage = ({ user }) => {
       </form>
     </div>
   );
+};
+
+AccountDetailsPage.propTypes = {
+  user: PropTypes.object,
 };
 
 // Delivery Addresses Page
@@ -1593,6 +1812,10 @@ const ProfileVisibilityPage = ({ user }) => {
   );
 };
 
+ProfileVisibilityPage.propTypes = {
+  user: PropTypes.object,
+};
+
 // Linked Accounts Page
 const LinkedAccountsPage = () => {
   const { user, linkProvider } = useUser();
@@ -2024,38 +2247,5 @@ const DeleteAccountPage = () => {
     </div>
   );
 };
-
-// Product Card Component for Trending Now section
-function ProductCard({ title, price }) {
-  return (
-    <div className="w-[29%] flex flex-col relative gap-4">
-      <div className="relative">
-        <img className="w-full" src={nikeShoeimg} alt="product" />
-        <div className="absolute top-3 right-3">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
-            <g clipPath="url(#clip0_760_8957)">
-              <path d="M10.0005 17.5L16.9818 10.4188C17.7144 9.68612 18.126 8.69242 18.126 7.65628C18.126 6.62014 17.7144 5.62644 16.9818 4.89378C16.2491 4.16112 15.2554 3.74951 14.2193 3.74951C13.1831 3.74951 12.1894 4.16112 11.4568 4.89378L10.0005 6.25003L8.54427 4.89378C7.8116 4.16112 6.8179 3.74951 5.78176 3.74951C4.74563 3.74951 3.75193 4.16112 3.01926 4.89378C2.2866 5.62644 1.875 6.62014 1.875 7.65628C1.875 8.69242 2.2866 9.68612 3.01926 10.4188L10.0005 17.5Z" stroke="black" strokeLinecap="round" strokeLinejoin="round"/>
-            </g>
-            <defs>
-              <clipPath id="clip0_760_8957">
-                <rect width="20" height="20" fill="white"/>
-              </clipPath>
-            </defs>
-          </svg>
-        </div>
-        <div className="absolute bottom-3 right-3">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="19" viewBox="0 0 16 19" fill="none">
-            <path d="M13.9043 5.45386L14.54 18.3552H0.524414L1.16113 5.45386H13.9043Z" stroke="#14142B"/>
-            <path d="M4.10937 8.06365L4.10938 4.42382C4.10938 3.51577 4.4701 2.64491 5.11219 2.00281C5.75428 1.36072 6.62514 1 7.5332 1C8.44125 1 9.31212 1.36072 9.95421 2.00281C10.5963 2.64491 10.957 3.51577 10.957 4.42382V8.06365" stroke="#14142B"/>
-          </svg>
-        </div>
-      </div>
-      <div className="text-center">
-        <p className="text-sm font-medium mb-1">{title}</p>
-        <p className="text-lg font-semibold">{price}</p>
-      </div>
-    </div>
-  );
-}
 
 export default Profile;

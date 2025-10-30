@@ -4,10 +4,13 @@
  * Dev API: http://localhost:8001/api/cart
  * 
  * Supports both authenticated and guest users
- * Last Updated: October 19, 2025
+ * Last Updated: October 23, 2025
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 
+  (import.meta.env.MODE === 'production' 
+    ? 'https://api.yoraa.in.net/api' 
+    : 'http://localhost:8001/api');
 
 // ===========================
 // Helper Functions

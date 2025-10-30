@@ -57,6 +57,12 @@ export function useCart() {
       setError(null);
       await cartService.addToCart(itemId, size, sku, quantity);
       await fetchCart(); // Refresh cart
+      // Notify global listeners (Header listens for this event)
+      try {
+        window.dispatchEvent(new Event('cartUpdated'));
+      } catch (e) {
+        console.warn('Could not dispatch cartUpdated event', e);
+      }
       return true;
     } catch (err) {
       console.error('Error adding to cart:', err);
@@ -80,6 +86,11 @@ export function useCart() {
       setError(null);
       await cartService.updateCartItem(itemId, size, quantity);
       await fetchCart(); // Refresh cart
+      try {
+        window.dispatchEvent(new Event('cartUpdated'));
+      } catch (e) {
+        console.warn('Could not dispatch cartUpdated event', e);
+      }
       return true;
     } catch (err) {
       console.error('Error updating quantity:', err);
@@ -102,6 +113,11 @@ export function useCart() {
       setError(null);
       await cartService.removeFromCart(itemId, size);
       await fetchCart(); // Refresh cart
+      try {
+        window.dispatchEvent(new Event('cartUpdated'));
+      } catch (e) {
+        console.warn('Could not dispatch cartUpdated event', e);
+      }
       return true;
     } catch (err) {
       console.error('Error removing item:', err);
@@ -122,6 +138,11 @@ export function useCart() {
       setError(null);
       await cartService.clearCart();
       setCart([]);
+      try {
+        window.dispatchEvent(new Event('cartUpdated'));
+      } catch (e) {
+        console.warn('Could not dispatch cartUpdated event', e);
+      }
       return true;
     } catch (err) {
       console.error('Error clearing cart:', err);

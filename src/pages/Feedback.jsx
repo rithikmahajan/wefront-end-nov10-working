@@ -54,7 +54,12 @@ const Feedback = () => {
 
       // Get user ID from localStorage if available
       const userData = localStorage.getItem('user') || localStorage.getItem('userData');
-      const userId = userData ? JSON.parse(userData).id : null;
+      let userId = null;
+      try {
+        userId = userData ? JSON.parse(userData).id : null;
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+      }
 
       // Submit feedback
       await submitFeedback({

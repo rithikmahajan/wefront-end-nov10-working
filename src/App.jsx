@@ -15,6 +15,7 @@ import VerifyEmail from "./pages/Auth/VerifyEmail";
 import AcceptTermsAndConditions from "./pages/Auth/AcceptTermsAndConditions";
 import PickPreference from "./pages/Auth/PickPreference";
 import ProductList from "./pages/ProductList";
+import Browse from "./pages/Browse";
 import Wishlist from "./pages/Wishlist";
 import Search from "./pages/Search";
 import ProductDetail from "./pages/ProductDetail";
@@ -88,6 +89,7 @@ const App = () => {
             <Route path="/accept-tnc" element={<AcceptTermsAndConditions />} />
             <Route path="/pick-preference" element={<PickPreference />} />
             <Route path="/products" element={<ProductList />} />
+            <Route path="/browse/:type" element={<Browse />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/search" element={<Search />} />
             <Route path="/products/:productId" element={<ProductDetail />} />

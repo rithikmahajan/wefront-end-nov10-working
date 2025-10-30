@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import cartpic from "../assets/cartpic.png";
 import { promoAPI, orderAPI, cartAPI } from '../services/apiEndpoints';
 import { processPayment } from '../services/paymentService';
 import { isAuthenticated } from '../services/sessionService';
 import { getAllAddresses, createAddress, updateAddress, setDefaultAddress, deleteAddress } from '../services/addressService';
+import Checkbox from '../components/ui/Checkbox';
 
 const Address = () => {
   const location = useLocation();
@@ -220,10 +222,15 @@ const Address = () => {
   // Fetch order summary and delivery estimate
   useEffect(() => {
     const fetchOrderSummary = async () => {
-      if (!cartItems || cartItems.length === 0) return;
+      if (!cartItems || cartItems.length === 0) {
+        console.log('⏭️ Skipping order summary calculation - cart is empty');
+        return;
+      }
 
       try {
         setLoadingSummary(true);
+        
+        console.log('📦 Calculating order summary for', cartItems.length, 'items');
         
         // Prepare cart items for API
         const items = cartItems.map(item => ({
@@ -610,24 +617,49 @@ const Address = () => {
           !formData.lastName || !formData.address || !formData.city || 
           !formData.pin || !formData.country) {
         console.log('⚠️ Please fill in all required fields');
+        toast.error('Please fill in all required fields', {
+          duration: 3000,
+          position: 'top-center',
+          icon: '⚠️',
+        });
         return;
       }
     } else {
       // Using saved address - need at least email and phone from contact info
       if (!formData.email || !formData.phone) {
         console.log('⚠️ Please fill in email and phone number');
+        toast.error('Please fill in email and phone number', {
+          duration: 3000,
+          position: 'top-center',
+          icon: '⚠️',
+        });
         return;
       }
     }
 
     if (!formData.agreeToTerms) {
       console.log('⚠️ Please agree to the Privacy Statement and Cookie Policy');
+      toast.error('Please agree to the Privacy Statement and Cookie Policy', {
+        duration: 4000,
+        position: 'top-center',
+        icon: '📋',
+        style: {
+          background: '#FEE2E2',
+          color: '#991B1B',
+          fontWeight: '500',
+        },
+      });
       return;
     }
 
     // Validate cart items
     if (!cartItems || cartItems.length === 0) {
       console.log('⚠️ Your cart is empty');
+      toast.error('Your cart is empty', {
+        duration: 3000,
+        position: 'top-center',
+        icon: '🛒',
+      });
       navigate('/cart');
       return;
     }
@@ -840,26 +872,26 @@ const Address = () => {
   };
 
   return (
-    <div className="max-w-[1280px] mx-auto p-6">
+    <div className="max-w-[1280px] mx-auto p-4 sm:p-6">
       <div className="rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)] bg-white">
         <form onSubmit={handlePlaceOrder}>
           <div className="flex flex-col lg:flex-row">
           {/* Main Content */}
-          <div className="flex-1 p-8">
+          <div className="flex-1 p-4 sm:p-6 md:p-8">
             {/* Back Button */}
             <button 
               type="button"
               onClick={() => navigate('/cart')}
-              className="flex items-center text-black mb-6 hover:text-gray-600"
+              className="flex items-center text-black mb-4 sm:mb-6 hover:text-gray-600 text-sm sm:text-base"
             >
-              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
               How would you like to get your order?
             </button>
 
             {/* Info Text */}
-            <div className="text-sm text-gray-600 mb-8 leading-relaxed">
+            <div className="text-xs sm:text-sm text-gray-600 mb-6 sm:mb-8 leading-relaxed">
               Customs regulation for India require a copy of the recipient&apos;s KYC. The address on the KYC needs to match the shipping address. Our courier will contact 
               you via a clone call to obtain a copy of your KYC. The KYC will be stored securely and used solely for the purpose of clearing customs (including sharing it 
               with customs officials) for all orders and returns. If your KYC does not match your shipping address, please click the link for more information. 
@@ -867,8 +899,8 @@ const Address = () => {
             </div>
 
             {/* Delivery Address Section */}
-            <div className="mb-8">
-              <h2 className="text-lg font-medium text-black mb-4">Delivery Address</h2>
+            <div className="mb-6 sm:mb-8">
+              <h2 className="text-base sm:text-lg font-medium text-black mb-3 sm:mb-4">Delivery Address</h2>
 
               {loadingAddresses ? (
                 <div className="text-center py-8">
@@ -881,9 +913,9 @@ const Address = () => {
                   <button
                     type="button"
                     onClick={handleAddNewAddress}
-                    className="w-full border-2 border-dashed border-gray-300 rounded-lg p-4 mb-4 hover:border-gray-400 hover:bg-gray-50 transition-all flex items-center justify-center gap-2 text-gray-700 font-medium"
+                    className="w-full border-2 border-dashed border-gray-300 rounded-lg p-3 sm:p-4 mb-3 sm:mb-4 hover:border-gray-400 hover:bg-gray-50 transition-all flex items-center justify-center gap-2 text-gray-700 font-medium text-sm sm:text-base"
                   >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                     </svg>
                     Add New Address
@@ -891,9 +923,9 @@ const Address = () => {
 
                   {/* Add New Address Form - Show when button is clicked */}
                   {showAddNewAddress && (
-                    <div className="border border-gray-300 rounded-lg p-6 bg-gray-50 mb-4">
-                      <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-medium text-black">
+                    <div className="border border-gray-300 rounded-lg p-4 sm:p-6 bg-gray-50 mb-3 sm:mb-4">
+                      <div className="flex items-center justify-between mb-3 sm:mb-4">
+                        <h3 className="font-medium text-black text-sm sm:text-base">
                           {editingAddress 
                             ? 'Edit Address' 
                             : (savedAddresses.length === 0 ? 'Add Your First Address' : 'Add New Address')
@@ -909,9 +941,9 @@ const Address = () => {
                                 handleSelectSavedAddress(savedAddresses[0]._id || savedAddresses[0].id);
                               }
                             }}
-                            className="text-sm text-gray-600 hover:text-gray-800 flex items-center gap-1"
+                            className="text-xs sm:text-sm text-gray-600 hover:text-gray-800 flex items-center gap-1"
                           >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-3 h-3 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
                             Cancel
@@ -920,9 +952,9 @@ const Address = () => {
                       </div>
 
                       {/* Contact Information */}
-                      <div className="mb-6">
-                        <h3 className="text-base font-medium text-black mb-3">Contact Information</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="mb-4 sm:mb-6">
+                        <h3 className="text-sm sm:text-base font-medium text-black mb-2 sm:mb-3">Contact Information</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                           <div>
                             <input
                               type="email"
@@ -930,7 +962,7 @@ const Address = () => {
                               placeholder="Email"
                               value={formData.email}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                             <p className="text-xs text-gray-500 mt-1">A confirmation email will be sent after checkout.</p>
                           </div>
@@ -941,7 +973,7 @@ const Address = () => {
                               placeholder="Phone Number"
                               value={formData.phone}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                             <p className="text-xs text-gray-500 mt-1">A carrier might contact you to confirm delivery.</p>
                           </div>
@@ -949,17 +981,17 @@ const Address = () => {
                       </div>
 
                       {/* Name and Address Fields */}
-                      <div className="mb-6">
-                        <h3 className="text-base font-medium text-black mb-3">Address Details</h3>
-                        <div className="space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="mb-4 sm:mb-6">
+                        <h3 className="text-sm sm:text-base font-medium text-black mb-2 sm:mb-3">Address Details</h3>
+                        <div className="space-y-3 sm:space-y-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                             <input
                               type="text"
                               name="firstName"
                               placeholder="First Name"
                               value={formData.firstName}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                             <input
                               type="text"
@@ -967,17 +999,17 @@ const Address = () => {
                               placeholder="Last Name"
                               value={formData.lastName}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                             <input
                               type="text"
                               name="address"
                               placeholder="Address"
                               value={formData.address}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                             <input
                               type="text"
@@ -985,17 +1017,17 @@ const Address = () => {
                               placeholder="Apartment, suite"
                               value={formData.apartment}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                             <input
                               type="text"
                               name="city"
                               placeholder="City"
                               value={formData.city}
                               onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                              className="w-full px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                             />
                             <div className="relative">
                               <select
@@ -1115,29 +1147,29 @@ const Address = () => {
                                 />
                                 <div className="ml-3 flex-1">
                                   <div className="flex items-center gap-2 mb-1">
-                                    <span className="font-medium text-black">
+                                    <span className="font-medium text-black text-sm">
                                       {address.firstName} {address.lastName}
                                     </span>
                                     {(address.type === 'current' || address.isDefault) && (
-                                      <span className="text-xs bg-black text-white px-2 py-0.5 rounded">
+                                      <span className="text-[10px] bg-black text-white px-2 py-0.5 rounded">
                                         Default
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-sm text-gray-700">
+                                  <p className="text-xs text-gray-700">
                                     {address.address}
                                     {address.apartment && `, ${address.apartment}`}
                                   </p>
-                                  <p className="text-sm text-gray-700">
+                                  <p className="text-xs text-gray-700">
                                     {address.city}, {address.state} {address.pin || address.pinCode}
                                   </p>
-                                  <p className="text-sm text-gray-700">{address.country}</p>
+                                  <p className="text-xs text-gray-700">{address.country}</p>
                                   {address.email && (
-                                    <p className="text-sm text-gray-600 mt-1">
+                                    <p className="text-xs text-gray-600 mt-1">
                                       Email: {address.email}
                                     </p>
                                   )}
-                                  <p className="text-sm text-gray-600 mt-1">
+                                  <p className="text-xs text-gray-600 mt-1">
                                     Phone: {address.phone || address.phoneNumber}
                                   </p>
                                   
@@ -1149,7 +1181,7 @@ const Address = () => {
                                         e.stopPropagation();
                                         handleEditAddress(address);
                                       }}
-                                      className="text-xs text-green-600 hover:text-green-800 underline"
+                                      className="text-[11px] text-green-600 hover:text-green-800 underline"
                                     >
                                       Edit
                                     </button>
@@ -1160,7 +1192,7 @@ const Address = () => {
                                           e.stopPropagation();
                                           handleSetDefaultAddress(addressId);
                                         }}
-                                        className="text-xs text-blue-600 hover:text-blue-800 underline"
+                                        className="text-[11px] text-blue-600 hover:text-blue-800 underline"
                                       >
                                         Set as Default
                                       </button>
@@ -1171,7 +1203,7 @@ const Address = () => {
                                         e.stopPropagation();
                                         handleDeleteAddress(addressId);
                                       }}
-                                      className="text-xs text-red-600 hover:text-red-800 underline"
+                                      className="text-[11px] text-red-600 hover:text-red-800 underline"
                                     >
                                       Delete
                                     </button>
@@ -1208,43 +1240,40 @@ const Address = () => {
             <div className="mb-6">
               <h3 className="font-medium text-black mb-4">Billing address</h3>
               <div className="space-y-3">
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center cursor-pointer">
+                  <Checkbox
+                    id="sameAsDelivery"
                     name="sameAsDelivery"
                     checked={formData.sameAsDelivery}
                     onChange={handleInputChange}
-                    className="w-4 h-4 text-black border-gray-300 focus:ring-black rounded"
                   />
                   <span className="ml-2 text-sm text-black">Same as delivery address</span>
                 </label>
 
                 {/* Only show "Save to profile" for new users (no saved addresses) */}
                 {isAuthenticated() && savedAddresses.length === 0 && (
-                  <label className="flex items-center">
-                    <input
-                      type="checkbox"
+                  <label className="flex items-center cursor-pointer">
+                    <Checkbox
+                      id="saveToProfile"
                       name="saveToProfile"
                       checked={formData.saveToProfile}
                       onChange={handleInputChange}
-                      className="w-4 h-4 text-black border-gray-300 focus:ring-black rounded"
                     />
                     <span className="ml-2 text-sm text-black">Save this address to my profile</span>
                   </label>
                 )}
 
-                <label className="flex items-start">
-                  <input
-                    type="checkbox"
+                <label className="flex items-start cursor-pointer">
+                  <Checkbox
+                    id="agreeToTerms"
                     name="agreeToTerms"
                     checked={formData.agreeToTerms}
                     onChange={handleInputChange}
-                    className="w-4 h-4 text-black border-gray-300 focus:ring-black rounded mt-0.5"
                   />
                   <span className="ml-2 text-sm text-black">
                     I have read and consent to Yoraa in processing my information in accordance with the{' '}
-                    <span className="text-blue-600 underline">Privacy Statement</span> and{' '}
-                    <span className="text-blue-600 underline">Cookie Policy</span>
+                    <a href="https://yoraa.co" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline hover:text-blue-800">Privacy Statement</a> and{' '}
+                    <a href="https://yoraa.co" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline hover:text-blue-800">Cookie Policy</a>
                   </span>
                 </label>
               </div>

@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { cartAPI, productAPI } from '../services/apiEndpoints';
+import { useDispatch, useSelector } from 'react-redux';
+import toast from 'react-hot-toast';
+import { cartAPI, productAPI, wishlistAPI } from '../services/apiEndpoints';
+import { addToWishlist, removeFromWishlist } from '../store/slices/wishlistSlice';
 import cartpic from "../assets/cartpic.png"
 
 // Suppress browser extension runtime errors
@@ -18,9 +21,14 @@ if (typeof window !== 'undefined') {
 
 const Cart = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [movingToWishlist, setMovingToWishlist] = useState({});
+  
+  // Get wishlist items from Redux store to check if item is already in wishlist
+  const wishlistItems = useSelector((state) => state.wishlist.items);
 
   // Fetch cart items from backend
   const fetchCart = async () => {
@@ -299,7 +307,24 @@ const Cart = () => {
     } catch (err) {
       console.error('❌ Error fetching cart:', err);
       console.error('❌ Error details:', err.response?.data);
-      setError(err.message || 'Failed to load cart');
+      
+      // Check authentication status for error handling
+      const authToken = localStorage.getItem('authToken');
+      const sessionId = localStorage.getItem('cart_session_id');
+      
+      // Handle 404 for guest cart endpoint - backend doesn't support guest carts yet
+      if (err.response?.status === 404 && sessionId && !authToken) {
+        console.log('⚠️ Guest cart endpoint not available - showing empty cart');
+        setItems([]);
+        setError(null); // Don't show error for missing guest cart endpoint
+      } else if (err.response?.status === 401) {
+        // Unauthorized - clear cart and don't show error
+        console.log('⚠️ Unauthorized - showing empty cart');
+        setItems([]);
+        setError(null);
+      } else {
+        setError(err.message || 'Failed to load cart');
+      }
     } finally {
       setLoading(false);
     }
@@ -579,6 +604,106 @@ const Cart = () => {
     });
   };
 
+  // Handler for adding/removing item from wishlist
+  const handleToggleWishlist = async (item) => {
+    const productId = item.itemId;
+    const cartItemId = item.cartItemId;
+    
+    // Check if user is authenticated
+    const authToken = localStorage.getItem('authToken');
+    if (!authToken) {
+      toast.error('Please login to add items to wishlist');
+      navigate('/login');
+      return;
+    }
+    
+    // Check if item is already in wishlist
+    const isInWishlist = wishlistItems.some((wishlistItem) => {
+      const wishlistItemId = wishlistItem.itemId?._id || wishlistItem.itemId || wishlistItem._id || wishlistItem.id;
+      return wishlistItemId === productId;
+    });
+    
+    try {
+      setMovingToWishlist(prev => ({ ...prev, [cartItemId]: true }));
+      
+      if (isInWishlist) {
+        // Remove from wishlist
+        console.log('➖ Removing from wishlist:', { itemId: productId });
+        
+        await wishlistAPI.remove(productId);
+        dispatch(removeFromWishlist(productId));
+        
+        // Dispatch event to notify other components
+        window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+        
+        toast.success('Removed from wishlist', {
+          icon: '💔',
+          duration: 2000,
+        });
+        
+        console.log('✅ Removed from wishlist successfully');
+      } else {
+        // Add to wishlist and remove from cart
+        console.log('➕ Adding to wishlist and removing from cart:', { itemId: productId, cartItemId });
+        
+        // Step 1: Add to wishlist
+        const wishlistResponse = await wishlistAPI.add({ itemId: productId });
+        console.log('✅ Added to wishlist:', wishlistResponse);
+        
+        // Update Redux store
+        const wishlistItem = wishlistResponse.data?.data || wishlistResponse.data;
+        const fullWishlistItem = {
+          _id: wishlistItem._id || `temp_${Date.now()}`,
+          itemId: wishlistItem.itemId || {
+            _id: productId,
+            itemName: item.name,
+            images: item.image ? [{ url: item.image }] : [],
+            salePrice: item.price,
+            regularPrice: item.price
+          },
+          createdAt: wishlistItem.createdAt || new Date().toISOString()
+        };
+        
+        dispatch(addToWishlist(fullWishlistItem));
+        
+        // Step 2: Remove from cart
+        await cartAPI.remove(cartItemId);
+        console.log('✅ Removed from cart:', cartItemId);
+        
+        // Update local state - remove item from cart
+        setItems(prevItems => prevItems.filter(i => i.cartItemId !== cartItemId));
+        
+        // Dispatch events to notify other components
+        window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+        window.dispatchEvent(new Event('cartUpdated'));
+        
+        toast.success('Moved to wishlist!', {
+          icon: '❤️',
+          duration: 2000,
+        });
+        
+        console.log('✅ Item moved to wishlist successfully');
+      }
+    } catch (err) {
+      console.error('❌ Error toggling wishlist:', err);
+      console.error('❌ Error details:', err.response?.data);
+      
+      if (err.response?.status === 401) {
+        toast.error('Please login to manage your wishlist');
+        navigate('/login');
+      } else if (err.response?.status === 409) {
+        // Item already in wishlist - this should not happen as we check before API call
+        // Just log it, don't show error to user
+        console.log('ℹ️ Item already in wishlist, skipping...');
+      } else {
+        const errorMsg = err.response?.data?.message || 'Failed to update wishlist';
+        toast.error(errorMsg);
+      }
+    } finally {
+      setMovingToWishlist(prev => ({ ...prev, [cartItemId]: false }));
+    }
+  };
+
   const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -635,21 +760,21 @@ const Cart = () => {
   }
 
   return (
-    <div className="max-w-[1280px] mx-auto p-6">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 sm:py-6">
       {/* Cart Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-black">Shopping Cart</h1>
-        <p className="text-gray-600 mt-1">{totalItems} {totalItems === 1 ? 'item' : 'items'} in your cart</p>
+      <div className="mb-4 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl font-bold text-black">Shopping Cart</h1>
+        <p className="text-sm sm:text-base text-gray-600 mt-1">{totalItems} {totalItems === 1 ? 'item' : 'items'} in your cart</p>
       </div>
       
       <div className="rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)] bg-white">
         <div className="flex flex-col lg:flex-row">
           {/* Cart Items Section */}
-          <div className="flex-1 p-8">{items.map((item, index) => (
+          <div className="flex-1 p-4 sm:p-6 md:p-8">{items.map((item, index) => (
               <div key={item.cartItemId}>
-                <div className="flex gap-6 py-3 ">
+                <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 py-3">
                   {/* Product Image */}
-                  <div className="w-32 h-32 flex items-center justify-center overflow-hidden">
+                  <div className="w-full sm:w-28 md:w-32 h-32 sm:h-28 md:h-32 flex items-center justify-center overflow-hidden rounded-lg mx-auto sm:mx-0">
                     <img 
                       className='w-full h-full object-cover' 
                       src={item.image} 
@@ -663,20 +788,20 @@ const Cart = () => {
 
                   {/* Product Details */}
                   <div className="flex-1">
-                    <div className="flex justify-between items-start mb-2">
-                      <div>
-                        <h3 className=" font-medium text-black mb-1">
+                    <div className="flex flex-col sm:flex-row justify-between items-start mb-2 gap-2">
+                      <div className="flex-1">
+                        <h3 className="text-sm sm:text-base font-medium text-black mb-1">
                           {item.name}
                         </h3>
-                        <p className="text-[#757575] text-sm mb-1">
+                        <p className="text-[#757575] text-xs sm:text-sm mb-1">
                           {item.subtitle}
                         </p>
                         {item.color && (
-                          <p className="text-[#757575] text-sm mb-3">
+                          <p className="text-[#757575] text-xs sm:text-sm mb-2 sm:mb-3">
                             {item.color}
                           </p>
                         )}
-                        <div className="flex items-center gap-4 text-sm text-[#757575]">
+                        <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs sm:text-sm text-[#757575]">
                           {/* Size Selector */}
                           {item.availableSizes && item.availableSizes.length > 0 ? (
                             <div className="flex items-center gap-2">
@@ -684,7 +809,7 @@ const Cart = () => {
                               <select
                                 value={item.size}
                                 onChange={(e) => changeSize(item.cartItemId, e.target.value)}
-                                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-black"
+                                className="px-2 sm:px-3 py-1 border border-gray-300 rounded-md text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-black"
                               >
                                 {item.availableSizes.map((sizeData) => {
                                   const sizeValue = sizeData.size || sizeData.label || sizeData.value;
@@ -768,11 +893,40 @@ const Cart = () => {
       </svg>
     </button>
 
-    {/* Heart Button */}
-    <button className="w-10 h-10 border border-gray-300 rounded-xl flex items-center justify-center hover:bg-gray-50">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
-        <path d="M2.07912 2.82912C0.30696 4.60128 0.306961 7.47451 2.07912 9.24667L8.95275 16.1203L8.99999 16.073L9.0473 16.1204L15.9209 9.24672C17.6931 7.47457 17.6931 4.60133 15.9209 2.82918C14.1488 1.05702 11.2755 1.05702 9.50338 2.82918L9.35361 2.97895C9.15834 3.17421 8.84176 3.17421 8.6465 2.97895L8.49667 2.82912C6.72451 1.05696 3.85127 1.05696 2.07912 2.82912Z" stroke="#14142B" strokeWidth="1.5"/>
-      </svg>
+    {/* Heart Button - Add/Remove from Wishlist */}
+    <button 
+      onClick={() => handleToggleWishlist(item)}
+      disabled={movingToWishlist[item.cartItemId]}
+      className={`w-10 h-10 border rounded-xl flex items-center justify-center transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-110 active:scale-95 ${
+        wishlistItems.some(w => (w.itemId?._id || w.itemId) === item.itemId)
+          ? 'bg-red-500 border-red-500 shadow-lg shadow-red-200'
+          : 'border-gray-300 hover:bg-gray-50 hover:border-red-300'
+      }`}
+      title={wishlistItems.some(w => (w.itemId?._id || w.itemId) === item.itemId) ? 'Remove from wishlist' : 'Move to wishlist'}
+    >
+      {movingToWishlist[item.cartItemId] ? (
+        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-900"></div>
+      ) : (
+        <svg 
+          xmlns="http://www.w3.org/2000/svg" 
+          width="18" 
+          height="18" 
+          viewBox="0 0 18 18" 
+          fill="none"
+          className={`transition-all duration-300 ${
+            wishlistItems.some(w => (w.itemId?._id || w.itemId) === item.itemId) 
+              ? 'scale-110 animate-pulse' 
+              : ''
+          }`}
+        >
+          <path 
+            d="M2.07912 2.82912C0.30696 4.60128 0.306961 7.47451 2.07912 9.24667L8.95275 16.1203L8.99999 16.073L9.0473 16.1204L15.9209 9.24672C17.6931 7.47457 17.6931 4.60133 15.9209 2.82918C14.1488 1.05702 11.2755 1.05702 9.50338 2.82918L9.35361 2.97895C9.15834 3.17421 8.84176 3.17421 8.6465 2.97895L8.49667 2.82912C6.72451 1.05696 3.85127 1.05696 2.07912 2.82912Z" 
+            stroke={wishlistItems.some(w => (w.itemId?._id || w.itemId) === item.itemId) ? '#FFFFFF' : '#14142B'}
+            fill={wishlistItems.some(w => (w.itemId?._id || w.itemId) === item.itemId) ? '#FFFFFF' : 'none'}
+            strokeWidth="1.5"
+          />
+        </svg>
+      )}
     </button>
   </div>
 </div>

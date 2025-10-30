@@ -173,6 +173,20 @@ export function useProductFilter(initialFilters = {}) {
   }, [appliedFilters, filterProducts]);
 
   /**
+   * Update multiple filters at once
+   * @param {Object} filters - Object containing filters, priceMin, priceMax, sort, etc.
+   */
+  const updateFilters = useCallback((filters) => {
+    const newFilters = {
+      ...appliedFilters,
+      ...filters
+    };
+    
+    setAppliedFilters(newFilters);
+    filterProducts(newFilters, 1);
+  }, [appliedFilters, filterProducts]);
+
+  /**
    * Clear all filters
    */
   const clearFilters = useCallback(() => {
@@ -250,6 +264,7 @@ export function useProductFilter(initialFilters = {}) {
     
     // Filter methods
     updateFilter,
+    updateFilters, // New method to update multiple filters at once
     updatePriceRange,
     updateSort,
     updateSearch,

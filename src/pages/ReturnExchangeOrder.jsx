@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
+import Checkbox from '../components/ui/Checkbox';
 
 
 const ReturnExchangeOrder = () => {
   const [currentStep, setCurrentStep] = useState(1);
+  const [selectedReasons, setSelectedReasons] = useState([0]); // First option checked by default
+
+  const handleReasonChange = (index, checked) => {
+    if (checked) {
+      setSelectedReasons([...selectedReasons, index]);
+    } else {
+      setSelectedReasons(selectedReasons.filter(i => i !== index));
+    }
+  };
 
   const ReturnRequestPage = () => (
     <div className="min-h-screen bg-gray-100">
@@ -34,14 +44,13 @@ const ReturnExchangeOrder = () => {
                 'Return request is chargeable*'
               ].map((reason, index) => (
                 <div key={index} className="flex items-start space-x-3">
-                  <div className="flex items-center h-5">
-                    <input 
-                      type="checkbox"
-                      className="w-4 h-4 text-black border-gray-300 rounded focus:ring-black"
-                      defaultChecked={index === 0}
-                    />
-                  </div>
-                  <label className="text-sm text-gray-700 leading-5">{reason}</label>
+                  <Checkbox
+                    checked={selectedReasons.includes(index)}
+                    onChange={(e) => handleReasonChange(index, e.target.checked)}
+                    id={`reason-${index}`}
+                    name={`reason-${index}`}
+                  />
+                  <label htmlFor={`reason-${index}`} className="text-sm text-gray-700 leading-5 cursor-pointer">{reason}</label>
                 </div>
               ))}
             </div>

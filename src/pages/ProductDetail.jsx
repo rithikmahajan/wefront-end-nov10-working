@@ -1,11 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import PropTypes from "prop-types";
+import { useDispatch } from "react-redux";
+import { addToWishlist } from "../store/slices/wishlistSlice";
 import { productAPI, cartAPI, wishlistAPI, reviewAPI } from "../services/apiEndpoints";
+import { isAuthenticated } from "../utils/auth";
+import { addToLocalWishlist } from "../utils/localWishlist";
 
 const ProductDetail = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   
   const [product, setProduct] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -16,8 +21,9 @@ const ProductDetail = () => {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   
   // UI State
-  const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [expandedSection, setExpandedSection] = useState(null);
+  const [wishlistStatus, setWishlistStatus] = useState(null); // 'success', 'error', or null
+
 
   // Fetch reviews for the product
   const fetchReviews = useCallback(async () => {
@@ -191,10 +197,56 @@ const ProductDetail = () => {
   // Handle add to wishlist
   const handleAddToWishlist = async () => {
     try {
-      await wishlistAPI.add({ itemId: product._id });
+      console.log('💝 Adding to wishlist:', product._id);
+      
+      const isUserAuthenticated = isAuthenticated();
+      
+      if (isUserAuthenticated) {
+        // Authenticated user - add via API
+        const response = await wishlistAPI.add({ itemId: product._id });
+        console.log('✅ Added to wishlist:', response);
+        
+        // The backend returns the created wishlist item
+        const wishlistItem = response.data?.data || response.data;
+        
+        // Update Redux store with full product structure
+        dispatch(addToWishlist({
+          _id: wishlistItem._id || `temp_${Date.now()}`,
+          itemId: wishlistItem.itemId || product,
+          createdAt: wishlistItem.createdAt || new Date().toISOString()
+        }));
+      } else {
+        // Guest user - add to local storage
+        console.log('👤 Adding to local wishlist (guest):', product._id);
+        addToLocalWishlist(product);
+        
+        // Update Redux store for UI consistency
+        dispatch(addToWishlist({
+          _id: `local_${Date.now()}`,
+          itemId: product,
+          createdAt: new Date().toISOString(),
+          isLocal: true
+        }));
+      }
+      
+      // Show success feedback
+      setWishlistStatus('success');
+      setTimeout(() => setWishlistStatus(null), 3000); // Clear after 3 seconds
+      
+      // Dispatch event for other components to update
+      window.dispatchEvent(new Event('wishlistUpdated'));
     } catch (err) {
-      console.error('Error adding to wishlist:', err);
-      alert('Failed to add to wishlist. Please try again.');
+      console.error('❌ Error adding to wishlist:', err);
+      
+      // Show error feedback without alert
+      setWishlistStatus('error');
+      setTimeout(() => setWishlistStatus(null), 3000);
+      
+      // Handle 401 - redirect to login
+      if (err.response?.status === 401) {
+        console.warn('⚠️ Authentication required for wishlist');
+        navigate('/login');
+      }
     }
   };
 
@@ -239,14 +291,28 @@ const ProductDetail = () => {
       if (err.response?.status === 404) {
         alert('⚠️ Cart feature is currently unavailable. The backend cart API endpoints are not implemented yet. Please contact support.');
       } else if (err.response?.status === 401) {
-        alert('Please login to continue');
-        navigate('/login');
+        // Store the intended action (buy now) and redirect to login
+        const returnUrl = `/products/${productId}`;
+        const buyNowData = {
+          productId: product._id,
+          sizeId: selectedSize._id || selectedSize.size,
+          size: selectedSize.size,
+          sku: selectedSize.sku,
+          quantity: 1
+        };
+        
+        // Store the buy now intent in session storage
+        sessionStorage.setItem('pendingBuyNow', JSON.stringify(buyNowData));
+        sessionStorage.setItem('returnUrl', returnUrl);
+        
+        // Redirect to login
+        navigate('/login', { state: { from: returnUrl, action: 'buyNow' } });
       } else if (err.response?.status === 400) {
         const errorMsg = err.response?.data?.message || 'Invalid request data';
-        alert(`Failed to process purchase: ${errorMsg}\n\nPlease make sure you have selected a size.`);
+        console.error('Buy now failed:', errorMsg);
       } else {
         const errorMsg = err.response?.data?.message || 'Please try again';
-        alert(`Failed to process purchase: ${errorMsg}`);
+        console.error('Buy now error:', errorMsg);
       }
     }
   };
@@ -306,18 +372,18 @@ const ProductDetail = () => {
   const discount = regularPrice > salePrice ? Math.round(((regularPrice - salePrice) / regularPrice) * 100) : 0;
 
   return (
-    <div className="max-w-7xl mx-auto p-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 md:gap-8 mb-6 sm:mb-8">
         {/* Left Side - Images with Thumbnails on Left */}
-        <div className="flex gap-4">
+        <div className="flex gap-2 sm:gap-4">
           {/* Thumbnail Images - Vertical on Left */}
           {images.length > 1 && (
-            <div className="flex flex-col gap-2 overflow-y-auto max-h-[600px]">
+            <div className="flex flex-col gap-2 overflow-y-auto max-h-[400px] sm:max-h-[600px]">
               {images.map((img, index) => (
                 <button
                   key={index}
                   onClick={() => setSelectedImageIndex(index)}
-                  className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 ${
+                  className={`flex-shrink-0 w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-lg overflow-hidden border-2 ${
                     selectedImageIndex === index ? 'border-black' : 'border-gray-200'
                   }`}
                 >
@@ -356,16 +422,35 @@ const ProductDetail = () => {
             {/* Wishlist Button */}
             <button 
               onClick={handleAddToWishlist}
-              className="absolute top-4 right-4 bg-white p-2 rounded-full shadow-lg hover:bg-gray-100"
+              className={`absolute top-2 right-2 sm:top-4 sm:right-4 p-1.5 sm:p-2 rounded-full shadow-lg transition-all duration-300 ${
+                wishlistStatus === 'success' 
+                  ? 'bg-white scale-110' 
+                  : wishlistStatus === 'error'
+                  ? 'bg-white'
+                  : 'bg-white hover:bg-gray-50'
+              }`}
+              title={
+                wishlistStatus === 'success' 
+                  ? 'Added to wishlist!' 
+                  : wishlistStatus === 'error'
+                  ? 'Failed to add'
+                  : 'Add to wishlist'
+              }
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
+              {wishlistStatus === 'success' ? (
+                <svg width="20" height="20" className="sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="#22C55E" strokeWidth="2">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" fill="#22C55E" className="animate-[fillHeart_0.3s_ease-in-out]" />
+                </svg>
+              ) : (
+                <svg width="20" height="20" className="sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke={wishlistStatus === 'error' ? '#EF4444' : '#1A1A1A'} strokeWidth="2">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+              )}
             </button>
 
             {/* Discount Badge */}
             {discount > 0 && (
-              <div className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-full font-semibold">
+              <div className="absolute top-2 left-2 sm:top-4 sm:left-4 bg-[#DC2626] text-white px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-bold rounded-[4px]">
                 {discount}% OFF
               </div>
             )}
@@ -377,20 +462,20 @@ const ProductDetail = () => {
           {/* Product Title & Category */}
           <div>
             {product.subCategoryId?.name && (
-              <p className="text-sm text-gray-500 mb-1">{product.subCategoryId.name}</p>
+              <p className="text-xs sm:text-sm text-gray-500 mb-1">{product.subCategoryId.name}</p>
             )}
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">{productName}</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 mb-2">{productName}</h1>
             
             {/* Rating */}
             {product.averageRating > 0 && (
               <div className="flex items-center gap-2">
                 <div className="flex items-center">
-                  <svg className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                  <svg className="w-4 h-4 sm:w-5 sm:h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                   </svg>
-                  <span className="ml-1 font-medium">{product.averageRating.toFixed(1)}</span>
+                  <span className="ml-1 font-medium text-sm sm:text-base">{product.averageRating.toFixed(1)}</span>
                 </div>
-                <span className="text-sm text-gray-500">
+                <span className="text-xs sm:text-sm text-gray-500">
                   ({product.totalReviews} {product.totalReviews === 1 ? 'review' : 'reviews'})
                 </span>
               </div>
@@ -398,15 +483,15 @@ const ProductDetail = () => {
           </div>
 
           {/* Price */}
-          <div className="flex items-center gap-3">
-            <span className="text-3xl font-bold text-gray-900">
-              ₹{salePrice.toLocaleString('en-IN')}
-            </span>
+          <div className="flex items-center gap-2 sm:gap-3">
             {regularPrice > salePrice && (
-              <span className="text-xl text-gray-500 line-through">
+              <span className="text-2xl sm:text-3xl text-gray-900 line-through">
                 ₹{regularPrice.toLocaleString('en-IN')}
               </span>
             )}
+            <span className="text-2xl sm:text-3xl font-bold text-white bg-[#DC2626] px-2 py-1 rounded-sm">
+              ₹{salePrice.toLocaleString('en-IN')}
+            </span>
           </div>
 
           {/* Description */}
@@ -419,21 +504,21 @@ const ProductDetail = () => {
           {product.sizes && product.sizes.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-medium text-gray-900">Select Size</h3>
+                <h3 className="font-medium text-sm sm:text-base text-gray-900">Select Size</h3>
                 <button 
                   onClick={() => navigate(`/size-chart/${productId}`)}
-                  className="text-sm text-gray-600 underline hover:text-gray-800"
+                  className="text-xs sm:text-sm text-gray-600 underline hover:text-gray-800"
                 >
                   Size Guide
                 </button>
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {product.sizes.map((size, index) => (
                   <button
                     key={index}
                     onClick={() => setSelectedSize(size)}
                     disabled={size.stock === 0}
-                    className={`py-3 px-4 border rounded-lg text-sm font-medium transition-colors ${
+                    className={`py-2 sm:py-3 px-3 sm:px-4 border rounded-lg text-xs sm:text-sm font-medium transition-colors ${
                       selectedSize?.size === size.size
                         ? 'border-black bg-black text-white'
                         : size.stock === 0
@@ -463,23 +548,23 @@ const ProductDetail = () => {
           )}
 
           {/* Action Buttons */}
-          <div className="space-y-3">
+          <div className="space-y-2 sm:space-y-3">
             {!selectedSize && (
-              <p className="text-sm text-red-600 text-center">
+              <p className="text-xs sm:text-sm text-red-600 text-center">
                 Please select a size to continue
               </p>
             )}
             <button 
               onClick={handleBuyNow}
               disabled={!selectedSize || selectedSize.stock === 0}
-              className="w-full bg-black text-white py-4 rounded-full font-medium hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+              className="w-full bg-black text-white py-3 sm:py-4 rounded-full text-sm sm:text-base font-medium hover:bg-gray-800 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
             >
               {!selectedSize ? 'SELECT SIZE TO BUY' : selectedSize.stock === 0 ? 'OUT OF STOCK' : 'BUY NOW'}
             </button>
             <button 
               onClick={handleAddToCart}
               disabled={!selectedSize || selectedSize.stock === 0}
-              className="w-full border-2 border-black text-black py-4 rounded-full font-medium hover:bg-gray-50 disabled:border-gray-300 disabled:text-gray-300 disabled:cursor-not-allowed transition-colors"
+              className="w-full border-2 border-black text-black py-3 sm:py-4 rounded-full text-sm sm:text-base font-medium hover:bg-gray-50 disabled:border-gray-300 disabled:text-gray-300 disabled:cursor-not-allowed transition-colors"
             >
               {!selectedSize ? 'SELECT SIZE TO ADD' : selectedSize.stock === 0 ? 'OUT OF STOCK' : 'ADD TO CART'}
             </button>
@@ -744,31 +829,6 @@ const ProductDetail = () => {
         </div>
       </div>
 
-      {/* Size Guide Modal */}
-      {showSizeGuide && product.sizeChartImage?.url && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-auto">
-            <div className="flex items-center justify-between p-4 border-b">
-              <h2 className="text-xl font-semibold">Size Guide</h2>
-              <button 
-                onClick={() => setShowSizeGuide(false)}
-                className="p-2 hover:bg-gray-100 rounded-full"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div className="p-6">
-              <img 
-                src={product.sizeChartImage.url} 
-                alt="Size Guide"
-                className="w-full h-auto"
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

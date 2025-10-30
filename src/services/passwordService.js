@@ -1,10 +1,10 @@
 /**
  * Password Management Service
  * Handles password reset and change operations
- * Last Updated: October 19, 2025
+ * Last Updated: October 23, 2025
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api';
+import { fetchWithCredentials, API_BASE_URL } from './fetchUtils';
 
 /**
  * Request password reset email
@@ -15,11 +15,8 @@ export async function requestPasswordReset(email) {
   try {
     console.log('📧 Requesting password reset for:', email);
     
-    const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/auth/forgot-password`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
       body: JSON.stringify({ email })
     });
     
@@ -47,11 +44,8 @@ export async function resetPassword(token, newPassword) {
   try {
     console.log('🔒 Resetting password...');
     
-    const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/auth/reset-password`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
       body: JSON.stringify({ token, newPassword })
     });
     
@@ -87,12 +81,8 @@ export async function changePassword(currentPassword, newPassword) {
       throw new Error('User not authenticated');
     }
     
-    const response = await fetch(`${API_BASE_URL}/user/change-password`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/user/change-password`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
       body: JSON.stringify({ currentPassword, newPassword })
     });
     

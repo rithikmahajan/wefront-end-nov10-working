@@ -266,7 +266,10 @@ case 'FAQ':
             <h2 className="text-2xl font-normal mb-4">Support</h2>
             <p className="text-gray-500 mb-8">You Dont Have any opened chats yet</p>
             <p className="text-gray-500 mb-6">click here to start a new chat with support</p>
-            <button className="bg-black text-white px-8 py-3 rounded-full text-sm font-medium">
+            <button 
+              onClick={() => navigate('/support')}
+              className="bg-black text-white px-8 py-3 rounded-full text-sm font-medium hover:bg-gray-800 transition-colors"
+            >
               Chat Now
             </button>
           </div>

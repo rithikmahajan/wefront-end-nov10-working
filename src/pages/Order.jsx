@@ -136,51 +136,51 @@ const Order = () => {
   return (
     <>
     
-    <div className="min-h-screen bg-gray-100 py-8">
-      <div className="max-w-6xl mx-auto px-4">
+    <div className="min-h-screen bg-gray-50 sm:bg-gray-100 py-4 sm:py-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-4">
         {/* Main White Container */}
-        <div className="bg-white rounded-xl p-8 shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]">
+        <div className="bg-white rounded-lg sm:rounded-xl p-4 sm:p-6 md:p-8 shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]">
           {/* Header */}
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-between mb-6 sm:mb-8">
             <div className="flex items-center">
-              <button onClick={() => navigate('/')} className="mr-4 p-2 hover:bg-gray-100 rounded-full transition-colors">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <button onClick={() => navigate('/')} className="mr-2 sm:mr-4 p-1.5 sm:p-2 hover:bg-gray-100 rounded-full transition-colors">
+                <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <h1 className="text-2xl font-semibold text-gray-900">Track Order</h1>
+              <h1 className="text-lg sm:text-xl md:text-2xl font-semibold text-gray-900">Track Order</h1>
             </div>
             
             <button 
               onClick={() => window.location.reload()}
-              className="flex items-center space-x-2 px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-full transition-colors"
+              className="flex items-center space-x-1 sm:space-x-2 px-2 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-full transition-colors"
               title="Refresh order status"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              <span>Refresh</span>
+              <span className="hidden sm:inline">Refresh</span>
             </button>
           </div>
 
           {/* Loading State */}
           {loading && (
-            <div className="flex items-center justify-center py-12">
+            <div className="flex items-center justify-center py-8 sm:py-12">
               <div className="text-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-                <p className="text-gray-600">Loading your orders...</p>
+                <div className="animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-gray-900 mx-auto mb-3 sm:mb-4"></div>
+                <p className="text-sm sm:text-base text-gray-600">Loading your orders...</p>
               </div>
             </div>
           )}
 
           {/* Error State */}
           {error && !loading && (
-            <div className="flex items-center justify-center py-12">
-              <div className="text-center">
-                <p className="text-red-600 mb-4">{error}</p>
+            <div className="flex items-center justify-center py-8 sm:py-12">
+              <div className="text-center px-4">
+                <p className="text-sm sm:text-base text-red-600 mb-3 sm:mb-4">{error}</p>
                 <button 
                   onClick={() => window.location.reload()}
-                  className="px-6 py-2 bg-black text-white rounded-full hover:bg-gray-800"
+                  className="px-4 sm:px-6 py-2 bg-black text-white text-sm sm:text-base rounded-full hover:bg-gray-800"
                 >
                   Retry
                 </button>
@@ -190,12 +190,12 @@ const Order = () => {
 
           {/* Empty State */}
           {!loading && !error && orders.length === 0 && (
-            <div className="flex items-center justify-center py-12">
-              <div className="text-center">
-                <svg className="mx-auto h-24 w-24 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex items-center justify-center py-8 sm:py-12">
+              <div className="text-center px-4">
+                <svg className="mx-auto h-16 w-16 sm:h-20 sm:w-20 md:h-24 md:w-24 text-gray-400 mb-3 sm:mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                 </svg>
-                <p className="text-gray-600 mb-4">No orders yet</p>
+                <p className="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">No orders yet</p>
                 <button 
                   onClick={() => navigate('/')}
                   className="px-6 py-2 bg-black text-white rounded-full hover:bg-gray-800"

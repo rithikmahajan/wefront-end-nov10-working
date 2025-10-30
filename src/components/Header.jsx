@@ -5,8 +5,10 @@ import Googleplay from "../assets/googleplay.png";
 import Appstore from "../assets/appstore.png";
 import { useSelector } from "react-redux";
 import CategoryDropdown from "./CategoryDropdown";
+import MenuSidebar from "./MenuSidebar";
+import BrowseMoreDropdown from "./BrowseMoreDropdown";
 import { getUserData } from "../utils/auth";
-import axios from "axios";
+import * as cartService from '../services/cartService';
 
 const Header = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -23,15 +25,17 @@ const Header = () => {
   // Fetch cart count from API
   const fetchCartCount = async () => {
     try {
-      const userData = getUserData();
-      if (!userData?._id) {
+      // Use shared cartService.getCart() which handles guest/session and auth
+      const response = await cartService.getCart();
+      // response.data may contain the items array depending on API shape
+      const items = response?.data?.items || response?.data || response?.data?.data || [];
+      if (Array.isArray(items)) {
+        // items might be nested as data.data.items in some responses
+        setCartCount(items.length);
+      } else if (typeof items === 'object' && items !== null && Array.isArray(items.items)) {
+        setCartCount(items.items.length);
+      } else {
         setCartCount(0);
-        return;
-      }
-
-      const response = await axios.get(`http://localhost:5173/api/cart/${userData._id}`);
-      if (response.data && response.data.items) {
-        setCartCount(response.data.items.length);
       }
     } catch (error) {
       console.error('Error fetching cart count:', error);
@@ -67,6 +71,9 @@ const Header = () => {
 
   return (
     <>
+      {/* Mobile Menu Sidebar */}
+      <MenuSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      
  <div className="px-6 ">
   <div className="w-full min-h-10 gap-2 flex justify-center items-center rounded-lg bg-black">
       <div>
@@ -131,12 +138,7 @@ const Header = () => {
   <li className="hover:text-[#909090] hover:cursor-pointer">
     Sale
   </li>
-  <li className="hover:text-[#909090] hover:cursor-pointer">
-    New Arrival
-  </li>
-  <li className="hover:text-[#909090] hover:cursor-pointer">
-    Trending Now
-  </li>
+  <BrowseMoreDropdown />
   <li className="flex items-center justify-center hover:text-[#909090] hover:cursor-pointer">
     <svg
       width="43"
@@ -182,11 +184,12 @@ const Header = () => {
         </div>
 
         <div>
-          <ul className=" text-gray-600 text-sm font-medium flex justify-center items-center gap-2"> 
-            <li onClick={() => navigate("/help")} className="cursor-pointer hover:text-black">Help |</li>
-            <li>Join Us |</li>
+          <ul className="text-gray-600 text-[11px] sm:text-sm font-medium flex justify-center items-center gap-1 sm:gap-2 whitespace-nowrap"> 
+            {/* Help and Join Us - Hidden on mobile, shown in sidebar */}
+            <li onClick={() => navigate("/help")} className="hidden sm:block cursor-pointer hover:text-black">Help |</li>
+            <li className="hidden sm:block">Join Us |</li>
             {isLoggedIn ? (
-              <li className="cursor-pointer hover:text-black font-medium text-black">
+              <li className="cursor-pointer hover:text-black font-medium text-black truncate max-w-[80px] sm:max-w-none">
                 Hi, {username}
               </li>
             ) : (
@@ -195,11 +198,11 @@ const Header = () => {
           </ul>
         </div>
 
-        <div className="flex sm:gap-5 gap-2">
+        <div className="flex sm:gap-5 gap-3 items-center">
           
           {/* "Search Btn" */}
           <div>
-            <button onClick={()=>navigate("/search")} className=" hover:text-[#909090]">
+            <button onClick={()=>navigate("/search")} className="hover:text-[#909090]">
               <svg
                 width="17"
                 height="17"
@@ -211,13 +214,14 @@ const Header = () => {
               </svg>
             </button>
           </div>
-          {/* "Wishlist Btn" */}
+
+          {/* "Wishlist Btn" - Visible on all screens */}
           <Link to="/wishlist">
-            <div className=" sm:block hidden relative">
-              <button className=" hover:text-[#909090]">
+            <div className="relative">
+              <button className="hover:text-[#909090]">
                 <svg
-                  width="21"
-                  height="17"
+                  width="20"
+                  height="20"
                   viewBox="0 0 14 13"
                   fill="currentColor"
                   xmlns="http://www.w3.org/2000/svg"
@@ -225,36 +229,17 @@ const Header = () => {
                   <path d="M11.7441 2.26562C11.9993 2.52083 12.1908 2.8125 12.3184 3.14062C12.446 3.45964 12.5098 3.78776 12.5098 4.125C12.5098 4.46224 12.446 4.79492 12.3184 5.12305C12.1908 5.44206 11.9993 5.72917 11.7441 5.98438L7 10.7285L2.25586 5.98438C2.00065 5.72917 1.80924 5.44206 1.68164 5.12305C1.55404 4.79492 1.49023 4.46224 1.49023 4.125C1.49023 3.78776 1.55404 3.45964 1.68164 3.14062C1.80924 2.8125 2.00065 2.52083 2.25586 2.26562C2.51107 2.01042 2.79818 1.81901 3.11719 1.69141C3.44531 1.5638 3.77799 1.5 4.11523 1.5C4.45247 1.5 4.7806 1.5638 5.09961 1.69141C5.41862 1.81901 5.71029 2.01042 5.97461 2.26562L6.58984 2.88086C6.69922 2.99935 6.83594 3.05859 7 3.05859C7.16406 3.05859 7.30078 2.99935 7.41016 2.88086L8.02539 2.26562C8.28971 2.01042 8.58138 1.81901 8.90039 1.69141C9.2194 1.5638 9.54753 1.5 9.88477 1.5C10.222 1.5 10.5501 1.5638 10.8691 1.69141C11.1973 1.81901 11.4889 2.01042 11.7441 2.26562ZM12.5645 1.44531C12.1999 1.07161 11.7806 0.79362 11.3066 0.611328C10.8418 0.429036 10.3678 0.337891 9.88477 0.337891C9.40169 0.337891 8.92773 0.429036 8.46289 0.611328C7.99805 0.79362 7.57878 1.07161 7.20508 1.44531L7 1.65039L6.79492 1.44531C6.42122 1.07161 6.00195 0.79362 5.53711 0.611328C5.07227 0.429036 4.59831 0.337891 4.11523 0.337891C3.63216 0.337891 3.15365 0.429036 2.67969 0.611328C2.21484 0.79362 1.80013 1.07161 1.43555 1.44531C1.06185 1.8099 0.779297 2.22917 0.587891 2.70312C0.405599 3.16797 0.314453 3.64193 0.314453 4.125C0.314453 4.60807 0.405599 5.08659 0.587891 5.56055C0.779297 6.02539 1.06185 6.4401 1.43555 6.80469L6.58984 11.959C6.69922 12.0775 6.83594 12.1367 7 12.1367C7.16406 12.1367 7.30078 12.0775 7.41016 11.959L12.5645 6.80469C12.9382 6.4401 13.2161 6.02539 13.3984 5.56055C13.5898 5.08659 13.6855 4.60807 13.6855 4.125C13.6855 3.64193 13.5898 3.16797 13.3984 2.70312C13.2161 2.23828 12.9382 1.81901 12.5645 1.44531Z"></path>
                 </svg>
               </button>
-              <span className="absolute -top-1 left-3 bg-[#757575] text-white text-xs font-light rounded-full w-[17px] h-[17px] flex items-center justify-center">
-                {wishlistItems.length}
-              </span>
+              {wishlistItems.length > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#757575] text-white text-xs font-light rounded-full w-[15px] h-[15px] flex items-center justify-center">
+                  {wishlistItems.length}
+                </span>
+              )}
             </div>
           </Link>
 
-          {/* "Cart Btn" */}
-          <Link to="/cart">
-            <div className=" relative">
-              <button className=" hover:text-[#909090]">
-                <svg
-                  width="21"
-                  height="17"
-                  viewBox="0 0 21 17"
-                  fill="currentColor"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path d="M14.3699 15.3407C14.1509 15.3407 13.941 15.2535 13.7862 15.0982C13.6314 14.943 13.5444 14.7324 13.5444 14.5128H11.8936C11.8936 15.1715 12.1545 15.8032 12.6189 16.269C13.0832 16.7347 13.7131 16.9964 14.3699 16.9964C15.0266 16.9964 15.6565 16.7347 16.1209 16.269C16.5853 15.8032 16.8462 15.1715 16.8462 14.5128H15.1953C15.1953 14.7324 15.1083 14.943 14.9535 15.0982C14.7987 15.2535 14.5888 15.3407 14.3699 15.3407Z"></path>
-                  <path d="M8.5612 15.3407C8.34228 15.3407 8.13233 15.2535 7.97753 15.0982C7.82273 14.943 7.73576 14.7324 7.73576 14.5128H6.07715C6.07715 14.8395 6.14129 15.1629 6.26592 15.4646C6.39055 15.7664 6.57322 16.0406 6.8035 16.2715C7.03378 16.5025 7.30717 16.6857 7.60805 16.8107C7.90893 16.9357 8.23141 17 8.55707 17C8.88274 17 9.20522 16.9357 9.5061 16.8107C9.80698 16.6857 10.0804 16.5025 10.3106 16.2715C10.5409 16.0406 10.7236 15.7664 10.8482 15.4646C10.9729 15.1629 11.037 14.8395 11.037 14.5128H9.38612C9.38612 14.7323 9.29923 14.9428 9.14454 15.098C8.98985 15.2533 8.78003 15.3406 8.5612 15.3407Z"></path>
-                  <path d="M19.3299 1.64401C19.2849 1.63633 19.2393 1.63252 19.1937 1.63263H5.9867C5.76778 1.63263 5.55782 1.71985 5.40302 1.8751C5.24823 2.03035 5.16126 2.24092 5.16126 2.46047C5.16126 2.68003 5.24823 2.8906 5.40302 3.04585C5.55782 3.2011 5.76778 3.28832 5.9867 3.28832H18.2192L18.001 4.60149L16.8438 11.5668H6.07595L3.26946 4.60149L1.59537 0.482961C1.50684 0.289212 1.34721 0.13717 1.14972 0.0584856C0.952225 -0.020199 0.732083 -0.0194636 0.535118 0.0605389C0.338153 0.140541 0.179541 0.293646 0.0922992 0.487983C0.00505767 0.682319 -0.00409102 0.902913 0.0667575 1.10384L2.73963 7.68158L4.56385 12.5307C4.6985 12.9389 4.97657 13.2224 5.37794 13.2224H17.5428C17.7383 13.2225 17.9275 13.1531 18.0766 13.0264C18.2258 12.8997 18.3253 12.724 18.3574 12.5307L19.675 4.60149L20.0083 2.59655C20.0443 2.38002 19.993 2.15803 19.8658 1.9794C19.7386 1.80077 19.5458 1.68013 19.3299 1.64401Z"></path>
-                </svg>
-              </button>
-              <span className="absolute -top-1 left-3 bg-[#757575] text-white text-xs font-light rounded-full w-[17px] h-[17px] flex items-center justify-center">
-                {cartCount}
-              </span>
-            </div>
-          </Link>
-          {/* "Profile Btn" */}
-          <div className=" sm:block hidden">
-            <button onClick={handleProfileClick} className=" hover:text-[#909090]">
+          {/* "Profile Btn" - Visible on all screens */}
+          <div>
+            <button onClick={handleProfileClick} className="hover:text-[#909090]">
               <svg
                 width="17"
                 height="17"
@@ -267,6 +252,30 @@ const Header = () => {
               </svg>
             </button>
           </div>
+
+          {/* "Cart Btn" */}
+          <Link to="/cart">
+            <div className="relative">
+              <button className="hover:text-[#909090]">
+                <svg
+                  width="21"
+                  height="17"
+                  viewBox="0 0 21 17"
+                  fill="currentColor"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path d="M14.3699 15.3407C14.1509 15.3407 13.941 15.2535 13.7862 15.0982C13.6314 14.943 13.5444 14.7324 13.5444 14.5128H11.8936C11.8936 15.1715 12.1545 15.8032 12.6189 16.269C13.0832 16.7347 13.7131 16.9964 14.3699 16.9964C15.0266 16.9964 15.6565 16.7347 16.1209 16.269C16.5853 15.8032 16.8462 15.1715 16.8462 14.5128H15.1953C15.1953 14.7324 15.1083 14.943 14.9535 15.0982C14.7987 15.2535 14.5888 15.3407 14.3699 15.3407Z"></path>
+                  <path d="M8.5612 15.3407C8.34228 15.3407 8.13233 15.2535 7.97753 15.0982C7.82273 14.943 7.73576 14.7324 7.73576 14.5128H6.07715C6.07715 14.8395 6.14129 15.1629 6.26592 15.4646C6.39055 15.7664 6.57322 16.0406 6.8035 16.2715C7.03378 16.5025 7.30717 16.6857 7.60805 16.8107C7.90893 16.9357 8.23141 17 8.55707 17C8.88274 17 9.20522 16.9357 9.5061 16.8107C9.80698 16.6857 10.0804 16.5025 10.3106 16.2715C10.5409 16.0406 10.7236 15.7664 10.8482 15.4646C10.9729 15.1629 11.037 14.8395 11.037 14.5128H9.38612C9.38612 14.7323 9.29923 14.9428 9.14454 15.098C8.98985 15.2533 8.78003 15.3406 8.5612 15.3407Z"></path>
+                  <path d="M19.3299 1.64401C19.2849 1.63633 19.2393 1.63252 19.1937 1.63263H5.9867C5.76778 1.63263 5.55782 1.71985 5.40302 1.8751C5.24823 2.03035 5.16126 2.24092 5.16126 2.46047C5.16126 2.68003 5.24823 2.8906 5.40302 3.04585C5.55782 3.2011 5.76778 3.28832 5.9867 3.28832H18.2192L18.001 4.60149L16.8438 11.5668H6.07595L3.26946 4.60149L1.59537 0.482961C1.50684 0.289212 1.34721 0.13717 1.14972 0.0584856C0.952225 -0.020199 0.732083 -0.0194636 0.535118 0.0605389C0.338153 0.140541 0.179541 0.293646 0.0922992 0.487983C0.00505767 0.682319 -0.00409102 0.902913 0.0667575 1.10384L2.73963 7.68158L4.56385 12.5307C4.6985 12.9389 4.97657 13.2224 5.37794 13.2224H17.5428C17.7383 13.2225 17.9275 13.1531 18.0766 13.0264C18.2258 12.8997 18.3253 12.724 18.3574 12.5307L19.675 4.60149L20.0083 2.59655C20.0443 2.38002 19.993 2.15803 19.8658 1.9794C19.7386 1.80077 19.5458 1.68013 19.3299 1.64401Z"></path>
+                </svg>
+              </button>
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#757575] text-white text-xs font-light rounded-full w-[15px] h-[15px] flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </div>
+          </Link>
         </div>
 
       </nav>

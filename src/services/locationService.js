@@ -1,10 +1,10 @@
 /**
  * Location & Currency Service
  * Handles user location preferences and currency settings
- * Last Updated: October 19, 2025
+ * Last Updated: October 23, 2025
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api';
+import { fetchWithCredentials, API_BASE_URL } from './fetchUtils';
 
 // ===========================
 // Country & Currency Mapping
@@ -121,12 +121,8 @@ export async function updateLocationPreference(country, currency = null) {
       return { success: true, data: { location } };
     }
     
-    const response = await fetch(`${API_BASE_URL}/user/update-location`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/user/update-location`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
       body: JSON.stringify({ country, currency })
     });
     
@@ -169,12 +165,8 @@ export async function getLocationPreference() {
       throw new Error('Authentication required to fetch location preferences');
     }
     
-    const response = await fetch(`${API_BASE_URL}/user/location-preference`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
+    const response = await fetchWithCredentials(`${API_BASE_URL}/user/location-preference`, {
+      method: 'GET'
     });
     
     const data = await response.json();
@@ -239,11 +231,8 @@ export async function convertCurrency(amount, fromCurrency, toCurrency) {
   try {
     console.log(`🔄 Converting ${amount} from ${fromCurrency} to ${toCurrency}...`);
     
-    const response = await fetch(`${API_BASE_URL}/currency/convert`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/currency/convert`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
       body: JSON.stringify({
         amount,
         fromCurrency,

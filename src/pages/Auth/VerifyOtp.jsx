@@ -58,22 +58,22 @@ const VerifyOtp = () => {
   }
 
   return (
-    <div className="w-full min-h-screen flex justify-center items-center  py-16">
-      <div className="w-2/6 rounded-xl bg-white shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)] p-6">
-        <div className="flex flex-col justify-center mt-5 mx-5 gap-3">
-          <h1 className=" text-2xl font-bold">Verification code</h1>
+    <div className="w-full min-h-screen flex justify-center items-center py-8 sm:py-12 md:py-16 px-4">
+      <div className="w-full sm:w-4/5 md:w-3/5 lg:w-2/5 xl:w-2/6 rounded-xl bg-white shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)] p-4 sm:p-6">
+        <div className="flex flex-col justify-center mt-3 sm:mt-5 mx-3 sm:mx-5 gap-2 sm:gap-3">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">Verification code</h1>
 
-          <p className=" text-sm ">
-            Please enter the verification code we sent to <br /> your number
+          <p className="text-xs sm:text-sm">
+            Please enter the verification code we sent to <br className="hidden sm:block" /> your number
           </p>
 
           {/* OTP Input Fields */}
-          <div className="flex justify-center gap-2 my-4">
+          <div className="flex justify-center gap-1.5 sm:gap-2 my-3 sm:my-4">
             {otp.map((digit, index) => (
               <input
                 key={index}
                 ref={(el) => (inputRefs.current[index] = el)}
-                className="w-14 h-14 text-center text-lg font-bold border-2  rounded-full focus:border-gray-300 border-black focus:outline-none"
+                className="w-12 h-12 sm:w-14 sm:h-14 text-center text-base sm:text-lg font-bold border-2 rounded-full focus:border-gray-300 border-black focus:outline-none"
                 type="text"
                 maxLength="1"
                 value={digit}
@@ -82,12 +82,12 @@ const VerifyOtp = () => {
               />
             ))}
           </div>
-          <p className=" text-[#12142080] text-sm">
-            Resend in <span className=" font-medium">00:10</span>{" "}
+          <p className="text-[#12142080] text-xs sm:text-sm">
+            Resend in <span className="font-medium">00:10</span>{" "}
           </p>
 
-          <p className="text-sm text-[#8D8D8D]">
-            Please enter the 4 digit pin send to your <br /> registered email
+          <p className="text-xs sm:text-sm text-[#8D8D8D]">
+            Please enter the 4 digit pin send to your <br className="hidden sm:block" /> registered email
             address.
           </p>
         </div>

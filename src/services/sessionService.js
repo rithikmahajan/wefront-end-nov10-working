@@ -1,10 +1,10 @@
 /**
  * Session Service - Advanced Session Management
  * Handles guest sessions, authenticated sessions, and session transitions
- * Last Updated: October 19, 2025
+ * Last Updated: October 23, 2025
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8001/api';
+import { fetchWithCredentials, API_BASE_URL } from './fetchUtils';
 
 // ===========================
 // Session Types
@@ -188,12 +188,8 @@ export async function transferGuestCart() {
   try {
     console.log('🔄 Transferring guest cart...', { guestSessionId });
     
-    const response = await fetch(`${API_BASE_URL}/cart/transfer`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/cart/transfer`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
       body: JSON.stringify({ sessionId: guestSessionId })
     });
     
@@ -228,12 +224,8 @@ export async function transferGuestWishlist() {
   try {
     console.log('🔄 Transferring guest wishlist...', { guestSessionId });
     
-    const response = await fetch(`${API_BASE_URL}/wishlist/transfer`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/wishlist/transfer`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
       body: JSON.stringify({ sessionId: guestSessionId })
     });
     
@@ -363,12 +355,8 @@ export async function trackSessionDuration() {
   }
   
   try {
-    await fetch(`${API_BASE_URL}/user/session-duration`, {
+    await fetchWithCredentials(`${API_BASE_URL}/user/session-duration`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
       body: JSON.stringify({ duration })
     });
     
@@ -460,12 +448,8 @@ export async function createChatSession() {
   }
   
   try {
-    const response = await fetch(`${API_BASE_URL}/chat/session`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/chat/session`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token && { 'Authorization': `Bearer ${token}` })
-      },
       body: JSON.stringify(sessionData)
     });
     
@@ -498,12 +482,8 @@ export async function endChatSession(rating = null, feedback = null) {
   }
   
   try {
-    const response = await fetch(`${API_BASE_URL}/chat/session/${chatSessionId}/end`, {
+    const response = await fetchWithCredentials(`${API_BASE_URL}/chat/session/${chatSessionId}/end`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token && { 'Authorization': `Bearer ${token}` })
-      },
       body: JSON.stringify({ rating, feedback })
     });
     

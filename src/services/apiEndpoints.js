@@ -391,7 +391,12 @@ export const cartAPI = {
    * @param {number} data.quantity - Quantity to add (required)
    * @param {string} data.sessionId - Session ID for guest users (optional)
    */
-  add: (data) => api.post('/cart', data),
+  add: (data) => api.post('/cart', data).then((res) => {
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(new Event('cartUpdated'));
+    }
+    return res;
+  }),
 
   /**
    * Update cart item quantity
@@ -403,7 +408,12 @@ export const cartAPI = {
    * @param {number} data.quantity - New quantity (required)
    * @param {string} data.sessionId - Session ID for guest users (optional)
    */
-  update: (data) => api.put('/cart/update', data),
+  update: (data) => api.put('/cart/update', data).then((res) => {
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(new Event('cartUpdated'));
+    }
+    return res;
+  }),
 
   /**
    * Remove item from cart
@@ -414,17 +424,25 @@ export const cartAPI = {
    * @param {string} data.sku - SKU code (required)
    * @param {string} data.sessionId - Session ID for guest users (optional)
    */
-  remove: (data) => api.delete('/cart/remove', { data }),
+  remove: (data) => api.delete('/cart/remove', { data }).then((res) => {
+    if (typeof window !== 'undefined' && window.dispatchEvent) {
+      window.dispatchEvent(new Event('cartUpdated'));
+    }
+    return res;
+  }),
 
   /**
    * Clear entire cart
    * @param {string} sessionId - Optional session ID for guest users
    */
   clear: (sessionId = null) => {
-    if (sessionId) {
-      return api.delete(`/cart/clear?sessionId=${sessionId}`);
-    }
-    return api.delete('/cart/clear');
+    const req = sessionId ? api.delete(`/cart/clear?sessionId=${sessionId}`) : api.delete('/cart/clear');
+    return req.then((res) => {
+      if (typeof window !== 'undefined' && window.dispatchEvent) {
+        window.dispatchEvent(new Event('cartUpdated'));
+      }
+      return res;
+    });
   },
 
   /**
@@ -821,6 +839,98 @@ export const configAPI = {
    * Get app configuration
    */
   getAppSettings: () => api.get('/config/app-settings'),
+
+  /**
+   * Get country codes with dial prefixes
+   * BACKEND ENDPOINT: GET /config/country-codes
+   * Returns list of countries with dial codes, flags, and names
+   */
+  getCountryCodes: () => api.get('/config/country-codes'),
+};
+
+/**
+ * Recommendation API endpoints
+ * BACKEND ENDPOINTS: GET /items/recommendations/*
+ * All recommendation endpoints return product data with pagination
+ */
+export const recommendationAPI = {
+  /**
+   * Get new arrivals
+   * BACKEND ENDPOINT: GET /items/recommendations/new-arrivals
+   * @param {Object} params - Query parameters
+   * @param {number} params.limit - Number of products to return (default: 10)
+   * @param {number} params.page - Page number (default: 1)
+   * @param {string} params.category - Filter by category ID
+   * @param {string} params.gender - Filter by gender (men/women/kids)
+   */
+  getNewArrivals: (params = {}) => {
+    const queryParams = new URLSearchParams();
+    if (params.limit) queryParams.append('limit', params.limit);
+    if (params.page) queryParams.append('page', params.page);
+    if (params.category) queryParams.append('category', params.category);
+    if (params.gender) queryParams.append('gender', params.gender);
+    
+    const queryString = queryParams.toString();
+    return api.get(`/items/recommendations/new-arrivals${queryString ? `?${queryString}` : ''}`);
+  },
+
+  /**
+   * Get trending products
+   * BACKEND ENDPOINT: GET /items/recommendations/trending
+   * @param {Object} params - Query parameters
+   * @param {number} params.limit - Number of products to return (default: 10)
+   * @param {number} params.page - Page number (default: 1)
+   * @param {string} params.category - Filter by category ID
+   * @param {string} params.gender - Filter by gender (men/women/kids)
+   * @param {string} params.timeframe - Time period (day/week/month)
+   */
+  getTrending: (params = {}) => {
+    const queryParams = new URLSearchParams();
+    if (params.limit) queryParams.append('limit', params.limit);
+    if (params.page) queryParams.append('page', params.page);
+    if (params.category) queryParams.append('category', params.category);
+    if (params.gender) queryParams.append('gender', params.gender);
+    if (params.timeframe) queryParams.append('timeframe', params.timeframe);
+    
+    const queryString = queryParams.toString();
+    return api.get(`/items/recommendations/trending${queryString ? `?${queryString}` : ''}`);
+  },
+
+  /**
+   * Get personalized recommendations (For You)
+   * BACKEND ENDPOINT: GET /items/recommendations/for-you
+   * @param {Object} params - Query parameters
+   * @param {number} params.limit - Number of products to return (default: 10)
+   * @param {string} params.userId - User ID for personalization
+   * @param {string} params.category - Filter by category ID
+   */
+  getForYou: (params = {}) => {
+    const queryParams = new URLSearchParams();
+    if (params.limit) queryParams.append('limit', params.limit);
+    if (params.userId) queryParams.append('userId', params.userId);
+    if (params.category) queryParams.append('category', params.category);
+    
+    const queryString = queryParams.toString();
+    return api.get(`/items/recommendations/for-you${queryString ? `?${queryString}` : ''}`);
+  },
+
+  /**
+   * Get frequently bought together products
+   * BACKEND ENDPOINT: GET /items/recommendations/frequently-bought
+   * @param {Object} params - Query parameters
+   * @param {number} params.limit - Number of products to return (default: 10)
+   * @param {string} params.productId - Product ID for context
+   * @param {string} params.category - Filter by category ID
+   */
+  getFrequentlyBought: (params = {}) => {
+    const queryParams = new URLSearchParams();
+    if (params.limit) queryParams.append('limit', params.limit);
+    if (params.productId) queryParams.append('productId', params.productId);
+    if (params.category) queryParams.append('category', params.category);
+    
+    const queryString = queryParams.toString();
+    return api.get(`/items/recommendations/frequently-bought${queryString ? `?${queryString}` : ''}`);
+  },
 };
 
 export default api;

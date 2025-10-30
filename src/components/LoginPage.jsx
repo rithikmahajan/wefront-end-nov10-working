@@ -372,7 +372,7 @@ const LoginPage = () => {
             className="btn-google"
           >
             <img src="/google-icon.svg" alt="Google" />
-            Sign in with Google
+            Sign up with Google
           </button>
 
           <button 
@@ -381,7 +381,7 @@ const LoginPage = () => {
             className="btn-apple"
           >
             <img src="/apple-icon.svg" alt="Apple" />
-            Sign in with Apple
+            Sign up with Apple
           </button>
         </div>
 
@@ -561,11 +561,12 @@ const LoginPage = () => {
         .btn-apple {
           width: 100%;
           padding: 12px;
-          border: 2px solid #ddd;
-          background: white;
+          border: 1px solid #EEEEEE;
+          background: #FAFAFA;
           border-radius: 8px;
-          font-size: 16px;
-          font-weight: 500;
+          font-size: 12.8px;
+          font-weight: 400;
+          color: #616161;
           cursor: pointer;
           display: flex;
           align-items: center;
@@ -576,15 +577,15 @@ const LoginPage = () => {
 
         .btn-google:hover,
         .btn-apple:hover {
-          border-color: #667eea;
-          transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+          background: #F5F5F5;
+          transform: translateY(-1px);
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
 
         .btn-google img,
         .btn-apple img {
-          width: 20px;
-          height: 20px;
+          width: 18px;
+          height: 18px;
         }
 
         .login-links {

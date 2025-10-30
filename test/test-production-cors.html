@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production CORS Test - Yoraa</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #555;
+            margin-top: 30px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+            border-left: 4px solid #2196F3;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .endpoint {
+            font-weight: bold;
+            color: #2196F3;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .status-ok { background: #4CAF50; color: white; }
+        .status-error { background: #f44336; color: white; }
+        .status-pending { background: #ff9800; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Production CORS Test - Yoraa Backend</h1>
+        <p>This tool tests CORS configuration between your frontend (<strong>https://yoraa.in</strong>) and backend (<strong>https://api.yoraa.in.net</strong>)</p>
+
+        <div class="test-section">
+            <h2>📡 Test 1: Preflight Request (OPTIONS)</h2>
+            <p>Tests if the backend responds correctly to preflight CORS requests.</p>
+            <button onclick="testPreflight()">Run Preflight Test</button>
+            <div id="preflight-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>📦 Test 2: GET Categories API</h2>
+            <p>Tests GET request to <span class="endpoint">/api/categories</span></p>
+            <button onclick="testCategories()">Test Categories</button>
+            <div id="categories-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🔐 Test 3: Firebase Auth Login</h2>
+            <p>Tests POST request to <span class="endpoint">/api/auth/login/firebase</span></p>
+            <button onclick="testFirebaseAuth()">Test Firebase Auth</button>
+            <div id="auth-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🛒 Test 4: Cart API</h2>
+            <p>Tests GET request to <span class="endpoint">/api/cart</span></p>
+            <button onclick="testCart()">Test Cart API</button>
+            <div id="cart-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>❤️ Test 5: Wishlist API</h2>
+            <p>Tests GET request to <span class="endpoint">/api/wishlist</span></p>
+            <button onclick="testWishlist()">Test Wishlist API</button>
+            <div id="wishlist-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🔄 Test All Endpoints</h2>
+            <button onclick="testAll()" style="background: #2196F3;">Run All Tests</button>
+            <button onclick="clearResults()" style="background: #ff9800;">Clear Results</button>
+        </div>
+
+        <div class="test-section">
+            <h2>📋 CORS Headers Expected</h2>
+            <div class="result info">
+Access-Control-Allow-Origin: https://yoraa.in
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, PATCH, OPTIONS
+Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With
+Access-Control-Allow-Credentials: true
+Access-Control-Max-Age: 86400
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>🛠️ Quick Fix Commands</h2>
+            <div class="result info">
+# SSH into Contabo server:
+ssh root@185.193.19.244
+
+# Navigate to backend directory:
+cd /path/to/your/backend
+
+# Check if CORS is configured:
+grep -r "cors" . --include="*.js"
+
+# Restart backend:
+pm2 restart yoraa-backend
+# OR
+sudo systemctl restart yoraa-backend
+
+# Check Nginx config (if using):
+sudo nano /etc/nginx/sites-available/yoraa-api
+sudo nginx -t
+sudo systemctl reload nginx
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://api.yoraa.in.net/api';
+        const ORIGIN = window.location.origin;
+
+        function showResult(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="result ${type}">${message}</div>`;
+        }
+
+        function showLoading(elementId) {
+            showResult(elementId, '⏳ Testing...', 'info');
+        }
+
+        async function testPreflight() {
+            showLoading('preflight-result');
+            
+            try {
+                const response = await fetch(`${API_BASE}/categories`, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Origin': ORIGIN,
+                        'Access-Control-Request-Method': 'GET',
+                        'Access-Control-Request-Headers': 'Content-Type, Authorization'
+                    }
+                });
+
+                const headers = {};
+                response.headers.forEach((value, key) => {
+                    if (key.toLowerCase().startsWith('access-control')) {
+                        headers[key] = value;
+                    }
+                });
+
+                let result = `✅ Preflight Response Status: ${response.status}\n\n`;
+                result += 'CORS Headers:\n';
+                
+                if (Object.keys(headers).length === 0) {
+                    result += '❌ NO CORS HEADERS FOUND!\n\n';
+                    result += '⚠️ This means the backend is not configured for CORS.\n';
+                    result += 'You need to add CORS headers to your backend.\n\n';
+                    result += 'See PRODUCTION_CORS_FIX.md for instructions.';
+                    showResult('preflight-result', result, 'error');
+                } else {
+                    Object.entries(headers).forEach(([key, value]) => {
+                        result += `  ${key}: ${value}\n`;
+                    });
+                    
+                    const hasOrigin = headers['access-control-allow-origin'];
+                    const hasMethods = headers['access-control-allow-methods'];
+                    const hasHeaders = headers['access-control-allow-headers'];
+                    
+                    if (hasOrigin && hasMethods && hasHeaders) {
+                        result += '\n✅ All required CORS headers are present!';
+                        showResult('preflight-result', result, 'success');
+                    } else {
+                        result += '\n⚠️ Some CORS headers are missing!';
+                        showResult('preflight-result', result, 'warning');
+                    }
+                }
+            } catch (error) {
+                let errorMsg = `❌ Preflight Request Failed!\n\n`;
+                errorMsg += `Error: ${error.message}\n\n`;
+                errorMsg += '🔍 Possible causes:\n';
+                errorMsg += '1. Backend is not running\n';
+                errorMsg += '2. CORS is not configured\n';
+                errorMsg += '3. Network/SSL issues\n\n';
+                errorMsg += 'Check browser console for more details.';
+                showResult('preflight-result', errorMsg, 'error');
+            }
+        }
+
+        async function testCategories() {
+            showLoading('categories-result');
+            
+            try {
+                const response = await fetch(`${API_BASE}/categories`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+                
+                let result = `✅ GET /api/categories - Status: ${response.status}\n\n`;
+                result += `Response:\n${JSON.stringify(data, null, 2)}`;
+                
+                showResult('categories-result', result, 'success');
+            } catch (error) {
+                let errorMsg = `❌ Categories API Failed!\n\n`;
+                errorMsg += `Error: ${error.message}\n\n`;
+                
+                if (error.message.includes('CORS')) {
+                    errorMsg += '🔴 CORS ERROR DETECTED!\n\n';
+                    errorMsg += '📋 Fix required on backend:\n';
+                    errorMsg += '1. SSH into Contabo: ssh root@185.193.19.244\n';
+                    errorMsg += '2. Add CORS configuration (see PRODUCTION_CORS_FIX.md)\n';
+                    errorMsg += '3. Restart backend service\n';
+                }
+                
+                showResult('categories-result', errorMsg, 'error');
+            }
+        }
+
+        async function testFirebaseAuth() {
+            showLoading('auth-result');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login/firebase`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        idToken: 'test-token-for-cors-check'
+                    })
+                });
+
+                let result = `Response Status: ${response.status}\n\n`;
+                
+                if (response.status === 401 || response.status === 400) {
+                    result = `✅ Firebase Auth Endpoint Accessible!\n\n`;
+                    result += `Status: ${response.status} (Expected - test token is invalid)\n\n`;
+                    result += 'CORS is working! The endpoint is reachable.\n';
+                    result += 'A 401/400 with test data means CORS headers are correct.';
+                    showResult('auth-result', result, 'success');
+                } else {
+                    const data = await response.text();
+                    result += `Response:\n${data}`;
+                    showResult('auth-result', result, 'info');
+                }
+            } catch (error) {
+                let errorMsg = `❌ Firebase Auth API Failed!\n\n`;
+                errorMsg += `Error: ${error.message}\n\n`;
+                
+                if (error.message.includes('CORS')) {
+                    errorMsg += '🔴 CORS ERROR on AUTH endpoint!\n\n';
+                    errorMsg += 'The login will fail until CORS is fixed.\n\n';
+                    errorMsg += 'Priority: HIGH - This blocks all authentication!';
+                }
+                
+                showResult('auth-result', errorMsg, 'error');
+            }
+        }
+
+        async function testCart() {
+            showLoading('cart-result');
+            
+            try {
+                const response = await fetch(`${API_BASE}/cart`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                let result = `Response Status: ${response.status}\n\n`;
+                
+                if (response.status === 401) {
+                    result = `✅ Cart Endpoint Accessible!\n\n`;
+                    result += `Status: 401 (Expected - not authenticated)\n\n`;
+                    result += 'CORS is working! The endpoint is reachable.';
+                    showResult('cart-result', result, 'success');
+                } else {
+                    const data = await response.json();
+                    result += `Response:\n${JSON.stringify(data, null, 2)}`;
+                    showResult('cart-result', result, 'success');
+                }
+            } catch (error) {
+                let errorMsg = `❌ Cart API Failed!\n\n`;
+                errorMsg += `Error: ${error.message}\n\n`;
+                if (error.message.includes('CORS')) {
+                    errorMsg += '🔴 CORS ERROR on Cart endpoint!';
+                }
+                showResult('cart-result', errorMsg, 'error');
+            }
+        }
+
+        async function testWishlist() {
+            showLoading('wishlist-result');
+            
+            try {
+                const response = await fetch(`${API_BASE}/wishlist`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                let result = `Response Status: ${response.status}\n\n`;
+                
+                if (response.status === 401) {
+                    result = `✅ Wishlist Endpoint Accessible!\n\n`;
+                    result += `Status: 401 (Expected - not authenticated)\n\n`;
+                    result += 'CORS is working! The endpoint is reachable.';
+                    showResult('wishlist-result', result, 'success');
+                } else {
+                    const data = await response.json();
+                    result += `Response:\n${JSON.stringify(data, null, 2)}`;
+                    showResult('wishlist-result', result, 'success');
+                }
+            } catch (error) {
+                let errorMsg = `❌ Wishlist API Failed!\n\n`;
+                errorMsg += `Error: ${error.message}\n\n`;
+                if (error.message.includes('CORS')) {
+                    errorMsg += '🔴 CORS ERROR on Wishlist endpoint!';
+                }
+                showResult('wishlist-result', errorMsg, 'error');
+            }
+        }
+
+        async function testAll() {
+            console.log('🔄 Running all tests...');
+            await testPreflight();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await testCategories();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await testFirebaseAuth();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await testCart();
+            await new Promise(resolve => setTimeout(resolve, 500));
+            await testWishlist();
+            console.log('✅ All tests completed!');
+        }
+
+        function clearResults() {
+            ['preflight-result', 'categories-result', 'auth-result', 'cart-result', 'wishlist-result'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+        }
+
+        // Show current origin info on load
+        console.log('🌐 Current Origin:', ORIGIN);
+        console.log('🎯 Testing Backend:', API_BASE);
+        console.log('📝 Open PRODUCTION_CORS_FIX.md for backend configuration guide');
+    </script>
+</body>
+</html>

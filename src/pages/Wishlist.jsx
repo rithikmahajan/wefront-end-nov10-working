@@ -4,6 +4,8 @@ import { useDispatch } from "react-redux";
 import { wishlistAPI, cartAPI } from "../services/apiEndpoints";
 import { removeFromWishlist, setWishlistItems } from "../store/slices/wishlistSlice";
 import AddToBagSidebar from "../components/AddToBagSidebar";
+import { isAuthenticated } from "../utils/auth";
+import { getLocalWishlist, removeFromLocalWishlist } from "../utils/localWishlist";
 
 const Wishlist = () => {
   const [wishlistItems, setLocalWishlistItems] = useState([]);
@@ -12,12 +14,28 @@ const Wishlist = () => {
   const [refreshKey, setRefreshKey] = useState(0); // For forcing refresh
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [isUserAuthenticated, setIsUserAuthenticated] = useState(false);
   const dispatch = useDispatch();
+
+  // Check authentication status
+  useEffect(() => {
+    setIsUserAuthenticated(isAuthenticated());
+  }, []);
 
   const fetchWishlist = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
+      
+      // For guest users, load from localStorage
+      if (!isUserAuthenticated) {
+        console.log('👤 Guest user - loading from local storage...');
+        const localItems = getLocalWishlist();
+        console.log('✅ Loaded local wishlist:', localItems);
+        setLocalWishlistItems(localItems);
+        setLoading(false);
+        return;
+      }
       
       console.log('🔄 Fetching wishlist from API...');
       const response = await wishlistAPI.get();
@@ -87,7 +105,7 @@ const Wishlist = () => {
     } finally {
       setLoading(false);
     }
-  }, [dispatch]);
+  }, [dispatch, isUserAuthenticated]);
 
   // Fetch wishlist on component mount and when refreshKey changes
   useEffect(() => {
@@ -105,27 +123,50 @@ const Wishlist = () => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [fetchWishlist]);
 
-  // Listen for custom wishlist update events
+  // Listen for custom wishlist update events (for authenticated users)
   useEffect(() => {
     const handleWishlistUpdate = () => {
       console.log('🔄 Wishlist update event - refreshing');
       setRefreshKey(prev => prev + 1);
     };
 
+    const handleLocalWishlistUpdate = () => {
+      console.log('🔄 Local wishlist update event - refreshing');
+      if (!isUserAuthenticated) {
+        const localItems = getLocalWishlist();
+        setLocalWishlistItems(localItems);
+      }
+    };
+
     window.addEventListener('wishlistUpdated', handleWishlistUpdate);
-    return () => window.removeEventListener('wishlistUpdated', handleWishlistUpdate);
-  }, []);
+    window.addEventListener('localWishlistUpdated', handleLocalWishlistUpdate);
+    return () => {
+      window.removeEventListener('wishlistUpdated', handleWishlistUpdate);
+      window.removeEventListener('localWishlistUpdated', handleLocalWishlistUpdate);
+    };
+  }, [isUserAuthenticated]);
 
   const handleRemoveItem = async (itemId) => {
     try {
-      await wishlistAPI.remove(itemId);
+      if (isUserAuthenticated) {
+        // Remove from API for authenticated users
+        await wishlistAPI.remove(itemId);
+        // Update Redux store
+        dispatch(removeFromWishlist(itemId));
+      } else {
+        // Remove from local storage for guest users
+        removeFromLocalWishlist(itemId);
+      }
       // Update local state
-      setLocalWishlistItems(prev => prev.filter(item => item._id !== itemId));
-      // Update Redux store
-      dispatch(removeFromWishlist(itemId));
+      setLocalWishlistItems(prev => prev.filter(item => {
+        const id = item.itemId?._id || item.itemId || item._id;
+        return id !== itemId;
+      }));
     } catch (err) {
       console.error('Error removing item:', err);
-      alert(err.response?.data?.message || 'Failed to remove item');
+      if (err.response?.status !== 401) {
+        alert(err.response?.data?.message || 'Failed to remove item');
+      }
     }
   };
 
@@ -187,10 +228,10 @@ const Wishlist = () => {
 
   if (loading) {
     return (
-      <div className="max-h-full w-full flex items-center justify-center min-h-[400px]">
+      <div className="max-h-full w-full flex items-center justify-center min-h-[400px] px-4">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading your wishlist...</p>
+          <div className="animate-spin rounded-full h-10 w-10 sm:h-12 sm:w-12 border-b-2 border-gray-900 mx-auto mb-3 sm:mb-4"></div>
+          <p className="text-sm sm:text-base text-gray-600">Loading your wishlist...</p>
         </div>
       </div>
     );
@@ -198,12 +239,12 @@ const Wishlist = () => {
 
   if (error) {
     return (
-      <div className="max-h-full w-full flex items-center justify-center min-h-[400px]">
+      <div className="max-h-full w-full flex items-center justify-center min-h-[400px] px-4">
         <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
+          <p className="text-sm sm:text-base text-red-600 mb-3 sm:mb-4">{error}</p>
           <button 
             onClick={fetchWishlist}
-            className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800"
+            className="px-4 py-2 bg-black text-white text-sm sm:text-base rounded-lg hover:bg-gray-800"
           >
             Retry
           </button>
@@ -214,10 +255,10 @@ const Wishlist = () => {
 
   if (!Array.isArray(wishlistItems) || wishlistItems.length === 0) {
     return (
-      <div className="max-h-full w-full flex items-center justify-center min-h-[400px]">
+      <div className="max-h-full w-full flex items-center justify-center min-h-[400px] px-4">
         <div className="text-center">
           <svg 
-            className="mx-auto mb-4" 
+            className="mx-auto mb-3 sm:mb-4 w-16 h-16 sm:w-20 sm:h-20" 
             xmlns="http://www.w3.org/2000/svg" 
             width="80" 
             height="80" 
@@ -232,15 +273,15 @@ const Wishlist = () => {
               strokeLinejoin="round"
             />
           </svg>
-          <h2 className="text-xl font-semibold mb-2">Your Wishlist is Empty</h2>
-          <p className="text-gray-600">Start adding items to your wishlist!</p>
+          <h2 className="text-lg sm:text-xl font-semibold mb-2">Your Wishlist is Empty</h2>
+          <p className="text-sm sm:text-base text-gray-600">Start adding items to your wishlist!</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-h-full w-full">
+    <div className="max-h-full w-full px-3 sm:px-4 md:px-6">
       {/* Add to Bag Sidebar */}
       <AddToBagSidebar
         isOpen={sidebarOpen}
@@ -253,12 +294,12 @@ const Wishlist = () => {
       />
 
       {/* Main Content: Sidebar + Products */}
-      <div className="flex flex-col p-6 mx-4 rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-2xl font-semibold">
+      <div className="flex flex-col p-4 sm:p-6 mx-0 sm:mx-2 md:mx-4 rounded-lg shadow-[0px_4px_16px_rgba(17,17,26,0.1),_0px_8px_24px_rgba(17,17,26,0.1),_0px_16px_56px_rgba(17,17,26,0.1)]">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 sm:gap-0">
+          <h1 className="text-xl sm:text-2xl font-semibold">
             Wishlist ({wishlistItems.length} {wishlistItems.length === 1 ? 'item' : 'items'})
           </h1>
-          <div className="font-light text-sm flex gap-4">
+          <div className="font-light text-xs sm:text-sm flex gap-4">
             <button 
               onClick={handleClearAll}
               className="text-[#CA3327] hover:underline"
@@ -269,7 +310,7 @@ const Wishlist = () => {
         </div>
         
         {/* Products Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
           {wishlistItems.map((item) => (
             <div key={item._id} className="col-span-1">
               <Card 

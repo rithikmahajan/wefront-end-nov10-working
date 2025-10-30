@@ -24,19 +24,22 @@ const firebaseConfig = {
   // measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID // Not needed without Analytics
 };
 
-console.log('🔥 Firebase Config:', {
-  apiKey: firebaseConfig.apiKey ? '✅ Set' : '❌ Missing',
-  authDomain: firebaseConfig.authDomain,
-  projectId: firebaseConfig.projectId,
-  appId: firebaseConfig.appId ? '✅ Set' : '❌ Missing'
-});
+// Only log in development mode
+if (import.meta.env.DEV) {
+  console.log('🔥 Firebase Config:', {
+    apiKey: firebaseConfig.apiKey ? '✅ Set' : '❌ Missing',
+    authDomain: firebaseConfig.authDomain,
+    projectId: firebaseConfig.projectId,
+    appId: firebaseConfig.appId ? '✅ Set' : '❌ Missing'
+  });
 
-console.log('📱 Phone Auth Setup Required:');
-console.log('1. Go to https://console.firebase.google.com/project/yoraa-android-ios/authentication');
-console.log('2. Click "Sign-in method" tab');
-console.log('3. Enable "Phone" provider');
-console.log('4. Add test phone numbers for development');
-console.log('📖 Full guide: See FIREBASE_PHONE_AUTH_SETUP.md');
+  console.log('📱 Phone Auth Setup Required:');
+  console.log('1. Go to https://console.firebase.google.com/project/yoraa-android-ios/authentication');
+  console.log('2. Click "Sign-in method" tab');
+  console.log('3. Enable "Phone" provider');
+  console.log('4. Add test phone numbers for development');
+  console.log('📖 Full guide: See FIREBASE_PHONE_AUTH_SETUP.md');
+}
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);

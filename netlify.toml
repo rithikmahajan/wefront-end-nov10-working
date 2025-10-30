@@ -7,6 +7,14 @@
   # Build command
   command = "npm run build"
 
+# API Proxy - Routes API calls through Netlify to avoid CORS and Cloudflare tunnel issues
+[[redirects]]
+  from = "/api/*"
+  to = "http://185.193.19.244:8080/api/:splat"
+  status = 200
+  force = true
+  headers = {X-From = "Netlify"}
+
 # Redirect rules for React Router (SPA)
 [[redirects]]
   from = "/*"
@@ -31,6 +39,9 @@
     X-XSS-Protection = "1; mode=block"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+    # Fix for Firebase Auth popup issues
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Cross-Origin-Embedder-Policy = "unsafe-none"
 
 # Cache static assets
 [[headers]]

@@ -5,6 +5,7 @@ export default {
     
     animation: {
       shimmer: "shimmer 2s linear infinite",
+      "slide-in-right": "slideInRight 0.3s ease-out",
     },
     keyframes: {
       shimmer: {
@@ -13,6 +14,16 @@ export default {
         },
         to: {
           backgroundPosition: "-200% 0",
+        },
+      },
+      slideInRight: {
+        "0%": {
+          transform: "translateX(100%)",
+          opacity: "0",
+        },
+        "100%": {
+          transform: "translateX(0)",
+          opacity: "1",
         },
       },
     },

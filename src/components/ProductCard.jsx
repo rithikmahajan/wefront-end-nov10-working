@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import PropTypes from "prop-types";
 import ToolTip from "./Tooltip";
+import AddToWishlistModal from "./AddToWishlistModal";
+import AddToBagModal from "./AddToBagModal";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -8,17 +10,53 @@ import {
   removeFromWishlist,
 } from "../store/slices/wishlistSlice";
 import { wishlistAPI, cartAPI } from "../services/apiEndpoints";
+import { isAuthenticated } from "../utils/auth";
+import { 
+  addToLocalWishlist, 
+  removeFromLocalWishlist, 
+  isInLocalWishlist 
+} from "../utils/localWishlist";
 
 const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
   const [isAddingToWishlist, setIsAddingToWishlist] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
+  const [showWishlistModal, setShowWishlistModal] = useState(false);
+  const [wishlistModalSuccess, setWishlistModalSuccess] = useState(false);
+  const [localWishlistState, setLocalWishlistState] = useState(false);
+  const [showBagModal, setShowBagModal] = useState(false);
+  const [bagModalSuccess, setBagModalSuccess] = useState(false);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const wishlistItems = useSelector((state) => state.wishlist.items);
-  const isInWishlist = wishlistItems.some((item) => item.id === id || item._id === id);
+  const isUserAuthenticated = isAuthenticated();
+  
+  // Check both Redux wishlist (authenticated) and local wishlist (guest)
+  const isInReduxWishlist = wishlistItems.some((item) => {
+    const itemId = item.itemId?._id || item.itemId || item._id || item.id;
+    return itemId === id;
+  });
+  const isInWishlist = isUserAuthenticated ? isInReduxWishlist : (isInLocalWishlist(id) || localWishlistState);
   const isWishlistPage = location.pathname === "/wishlist";
+
+  // Listen for local wishlist updates
+  useEffect(() => {
+    const handleLocalWishlistUpdate = () => {
+      setLocalWishlistState(isInLocalWishlist(id));
+    };
+    
+    // Initial check
+    handleLocalWishlistUpdate();
+    
+    // Listen for updates
+    window.addEventListener('localWishlistUpdated', handleLocalWishlistUpdate);
+    
+    return () => {
+      window.removeEventListener('localWishlistUpdated', handleLocalWishlistUpdate);
+    };
+  }, [id]);
+
 
   const handleAddToCart = async () => {
     if (!product || !id) {
@@ -34,6 +72,9 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
     }
 
     try {
+      // Show modal with loading state
+      setShowBagModal(true);
+      setBagModalSuccess(false);
       setIsAddingToCart(true);
       
       // Get or create guest session ID
@@ -68,6 +109,9 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
       // Make API call to add to cart
       await cartAPI.add(addData);
       
+      // Show success state
+      setBagModalSuccess(true);
+      
       // Dispatch cart update event to refresh cart on Cart page
       window.dispatchEvent(new Event('cartUpdated'));
       
@@ -75,6 +119,10 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
       
     } catch (err) {
       console.error('❌ Error adding to cart:', err);
+      
+      // Close modal on error
+      setShowBagModal(false);
+      
       if (err.response?.status === 401) {
         alert('Please login to add items to cart');
         navigate('/login');
@@ -91,92 +139,141 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
 
   const handleWishlistClick = async () => {
     if (isWishlistPage) {
-      // Remove from wishlist
+      // Remove from wishlist (on wishlist page)
       try {
-        await wishlistAPI.remove(id);
-        dispatch(removeFromWishlist(id));
+        if (isUserAuthenticated) {
+          await wishlistAPI.remove(id);
+          dispatch(removeFromWishlist(id));
+        } else {
+          removeFromLocalWishlist(id);
+          setLocalWishlistState(false);
+        }
       } catch (err) {
         console.error('Error removing from wishlist:', err);
-        alert('Failed to remove from wishlist');
+        if (err.response?.status !== 401) {
+          alert('Failed to remove from wishlist');
+        }
       }
     } else if (isInWishlist) {
-      // Navigate to wishlist page
-      navigate("/wishlist");
-    } else {
-      // Add to wishlist via API
+      // Remove from wishlist (toggle off on product pages)
       if (isAddingToWishlist) return; // Prevent double clicks
       
       try {
         setIsAddingToWishlist(true);
-        console.log('➕ Adding to wishlist via API:', { itemId: id });
         
-        const response = await wishlistAPI.add({ itemId: id });
+        if (isUserAuthenticated) {
+          // Authenticated user - remove via API
+          console.log('➖ Removing from wishlist via API:', { itemId: id });
+          
+          await wishlistAPI.remove(id);
+          dispatch(removeFromWishlist(id));
+          window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+          
+          console.log('✅ Removed from wishlist successfully');
+        } else {
+          // Guest user - remove from local storage
+          console.log('➖ Removing from local favorites:', { itemId: id });
+          
+          removeFromLocalWishlist(id);
+          setLocalWishlistState(false);
+          
+          console.log('✅ Removed from local favorites successfully');
+        }
+      } catch (err) {
+        console.error('❌ Error removing from wishlist:', err);
         
-        console.log('✅ Added to wishlist successfully:', response);
-        console.log('✅ API response data:', response.data);
+        if (err.response?.status === 401) {
+          alert('Please login to manage your wishlist');
+          navigate('/login');
+        } else {
+          alert('Failed to remove from wishlist. Please try again.');
+        }
+      } finally {
+        setIsAddingToWishlist(false);
+      }
+    } else {
+      // Add to wishlist (authenticated) or favorites (guest)
+      if (isAddingToWishlist) return; // Prevent double clicks
+      
+      try {
+        // Show modal with loading state
+        setShowWishlistModal(true);
+        setWishlistModalSuccess(false);
+        setIsAddingToWishlist(true);
         
-        // The backend returns the created wishlist item
-        // Structure: { _id: wishlist_id, user, itemId, createdAt }
-        // We need to add the full product data to Redux
-        const wishlistItem = response.data?.data || response.data;
-        
-        // Create the wishlist item with full product structure
-        // If backend returns populated itemId, use it; otherwise create from current product data
-        const fullWishlistItem = {
-          _id: wishlistItem._id || `temp_${Date.now()}`,
-          itemId: wishlistItem.itemId || {
+        if (isUserAuthenticated) {
+          // Authenticated user - add via API
+          console.log('➕ Adding to wishlist via API:', { itemId: id });
+          
+          const response = await wishlistAPI.add({ itemId: id });
+          
+          console.log('✅ Added to wishlist successfully:', response);
+          console.log('✅ API response data:', response.data);
+          
+          // The backend returns the created wishlist item
+          const wishlistItem = response.data?.data || response.data;
+          
+          // Create the wishlist item with full product structure
+          const fullWishlistItem = {
+            _id: wishlistItem._id || `temp_${Date.now()}`,
+            itemId: wishlistItem.itemId || {
+              _id: id,
+              itemName: name,
+              images: imgUrl,
+              sizes: size ? [{ size, price }] : [],
+              salePrice: price,
+              regularPrice: price,
+              ...product
+            },
+            createdAt: wishlistItem.createdAt || new Date().toISOString()
+          };
+          
+          console.log('📦 Adding to Redux store:', fullWishlistItem);
+          dispatch(addToWishlist(fullWishlistItem));
+          window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+          console.log('✅ Wishlist updated successfully');
+          
+          // Show success state in modal
+          setWishlistModalSuccess(true);
+        } else {
+          // Guest user - add to local storage
+          console.log('➕ Adding to local favorites:', { itemId: id });
+          
+          const productData = {
             _id: id,
             itemName: name,
             images: imgUrl,
             sizes: size ? [{ size, price }] : [],
             salePrice: price,
             regularPrice: price,
-            ...product // Include any other product data
-          },
-          createdAt: wishlistItem.createdAt || new Date().toISOString()
-        };
-        
-        console.log('📦 Adding to Redux store:', fullWishlistItem);
-        
-        // Update Redux store with proper structure
-        dispatch(addToWishlist(fullWishlistItem));
-        
-        // Dispatch custom event to notify Wishlist page
-        window.dispatchEvent(new CustomEvent('wishlistUpdated'));
-        
-        console.log('✅ Wishlist updated successfully');
-        
-        // Optional: Show success message
-        // alert('✅ Added to wishlist!');
+            ...product
+          };
+          
+          addToLocalWishlist(productData);
+          setLocalWishlistState(true);
+          console.log('✅ Added to local favorites successfully');
+          
+          // Show success state in modal
+          setWishlistModalSuccess(true);
+        }
       } catch (err) {
         console.error('❌ Error adding to wishlist:', err);
         console.error('❌ Error response:', err.response?.data);
         
-        if (err.response?.status === 401) {
-          alert('Please login to add items to wishlist');
-          navigate('/login');
-        } else if (err.response?.status === 409) {
-          // Item already in wishlist
-          console.log('⚠️ Item already in wishlist');
-          // Still add to Redux in case it's not there
-          dispatch(
-            addToWishlist({
-              _id: `temp_${id}`,
-              itemId: {
-                _id: id,
-                itemName: name,
-                images: imgUrl,
-                sizes: size ? [{ size, price }] : [],
-                salePrice: price,
-                ...product
-              }
-            })
-          );
-          // Refresh wishlist to get the actual data
-          window.dispatchEvent(new CustomEvent('wishlistUpdated'));
+        // Close modal on error
+        setShowWishlistModal(false);
+        
+        // For authenticated users, handle API errors
+        if (isUserAuthenticated) {
+          if (err.response?.status === 409) {
+            // Item already in wishlist
+            console.log('⚠️ Item already in wishlist');
+            alert('This item is already in your wishlist');
+          } else {
+            alert('Failed to add to wishlist. Please try again.');
+          }
         } else {
-          const errorMsg = err.response?.data?.message || 'Failed to add to wishlist';
-          alert(errorMsg);
+          alert('Failed to add to favorites. Please try again.');
         }
       } finally {
         setIsAddingToWishlist(false);
@@ -185,9 +282,9 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
   };
 
   const getWishlistTooltip = () => {
-    if (isWishlistPage) return "Remove from wishlist";
-    if (isInWishlist) return "Browse wishlist";
-    return "Add to wishlist";
+    if (isWishlistPage) return "Remove from favorites";
+    if (isInWishlist) return "Remove from favorites";
+    return isUserAuthenticated ? "Add to wishlist" : "Add to favorites";
   };
 
   return (
@@ -207,36 +304,46 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
               <ToolTip
                 tooltip={getWishlistTooltip()}
                 leftClass={`${
-                  isWishlistPage ? "-left-[180px]" : "-left-[140px]"
+                  isWishlistPage || isInWishlist ? "-left-[180px]" : "-left-[140px]"
                 } `}
               >
                 <button
                   onClick={handleWishlistClick}
-                  className={`flex justify-center items-center  rounded-full w-10 h-10  ${
+                  disabled={isAddingToWishlist}
+                  className={`flex justify-center items-center rounded-full w-10 h-10 transition-all duration-300 transform ${
                     isInWishlist
-                      ? "bg-black text-white"
-                      : " bg-white hover:bg-black hover:text-white "
-                  }`}
+                      ? "bg-black text-white scale-110"
+                      : "bg-white hover:bg-black hover:text-white hover:scale-105"
+                  } ${isAddingToWishlist ? 'animate-pulse' : ''}`}
                 >
                   {isWishlistPage ? (
+                    // X icon for remove on wishlist page
                     <svg
                       width="14"
                       height="13"
                       viewBox="0 0 14 13"
                       fill="currentColor"
                       xmlns="http://www.w3.org/2000/svg"
+                      className="transition-transform duration-300"
                     >
                       <path d="M3.27515 4.47314L5.92358 7.12158L3.27515 9.77002C3.17358 9.87158 3.1228 9.99072 3.1228 10.1274C3.1228 10.2642 3.17358 10.3794 3.27515 10.4731C3.3689 10.5747 3.48608 10.6255 3.62671 10.6255C3.76733 10.6255 3.88452 10.5747 3.97827 10.4731L6.62671 7.83643L9.27515 10.4731C9.3689 10.5747 9.48608 10.6255 9.62671 10.6255C9.76733 10.6255 9.88452 10.5747 9.97827 10.4731C10.0798 10.3794 10.1306 10.2642 10.1306 10.1274C10.1306 9.99072 10.0798 9.87158 9.97827 9.77002L7.32983 7.12158L9.97827 4.47314C10.0798 4.37939 10.1306 4.26416 10.1306 4.12744C10.1306 3.99072 10.0798 3.87158 9.97827 3.77002C9.88452 3.67627 9.76733 3.62939 9.62671 3.62939C9.48608 3.62939 9.3689 3.67627 9.27515 3.77002L6.62671 6.41846L3.97827 3.77002C3.88452 3.67627 3.76733 3.62939 3.62671 3.62939C3.48608 3.62939 3.3689 3.67627 3.27515 3.77002C3.17358 3.87158 3.1228 3.99072 3.1228 4.12744C3.1228 4.26416 3.17358 4.37939 3.27515 4.47314Z" />
                     </svg>
                   ) : (
+                    // Heart icon - filled when in wishlist, outline when not
                     <svg
                       width="22"
                       height="17"
                       viewBox="0 0 22 17"
-                      fill="currentColor"
+                      fill={isInWishlist ? "currentColor" : "none"}
                       xmlns="http://www.w3.org/2000/svg"
+                      className="transition-all duration-300"
                     >
-                      <path d="M16.8305 2.96814C17.1642 3.30188 17.4146 3.68329 17.5815 4.11237C17.7484 4.52955 17.8318 4.95863 17.8318 5.39964C17.8318 5.84064 17.7484 6.27569 17.5815 6.70478C17.4146 7.12195 17.1642 7.4974 16.8305 7.83114L10.6267 14.035L4.4228 7.83114C4.08906 7.4974 3.83875 7.12195 3.67189 6.70478C3.50503 6.27569 3.42159 5.84064 3.42159 5.39964C3.42159 4.95863 3.50503 4.52955 3.67189 4.11237C3.83875 3.68329 4.08906 3.30188 4.4228 2.96814C4.75653 2.63442 5.13198 2.38411 5.54915 2.21725C5.97823 2.05038 6.41327 1.96695 6.85428 1.96695C7.29529 1.96695 7.72438 2.05038 8.14155 2.21725C8.55871 2.38411 8.94013 2.63442 9.28578 2.96814L10.0903 3.77269C10.2333 3.92764 10.4121 4.0051 10.6267 4.0051C10.8412 4.0051 11.02 3.92764 11.163 3.77269L11.9676 2.96814C12.3132 2.63442 12.6946 2.38411 13.1118 2.21725C13.529 2.05038 13.9581 1.96695 14.3991 1.96695C14.8401 1.96695 15.2691 2.05038 15.6863 2.21725C16.1154 2.38411 16.4968 2.63442 16.8305 2.96814ZM17.9033 1.89543C17.4265 1.40674 16.8782 1.04322 16.2584 0.804837C15.6506 0.566455 15.0307 0.447266 14.3991 0.447266C13.7673 0.447266 13.1475 0.566455 12.5397 0.804837C11.9318 1.04322 11.3835 1.40674 10.8949 1.89543L10.6267 2.16361L10.3585 1.89543C9.8698 1.40674 9.32153 1.04322 8.71366 0.804837C8.10579 0.566455 7.486 0.447266 6.85428 0.447266C6.22257 0.447266 5.59683 0.566455 4.97703 0.804837C4.36915 1.04322 3.82684 1.40674 3.35008 1.89543C2.8614 2.3722 2.49191 2.92048 2.24161 3.54026C2.00322 4.14814 1.88403 4.76793 1.88403 5.39964C1.88403 6.03135 2.00322 6.6571 2.24161 7.2769C2.49191 7.88476 2.8614 8.42708 3.35008 8.90385L10.0903 15.6441C10.2333 15.7991 10.4121 15.8765 10.6267 15.8765C10.8412 15.8765 11.02 15.7991 11.163 15.6441L17.9033 8.90385C18.392 8.42708 18.7554 7.88476 18.9938 7.2769C19.2441 6.6571 19.3692 6.03135 19.3692 5.39964C19.3692 4.76793 19.2441 4.14814 18.9938 3.54026C18.7554 2.93239 18.392 2.38411 17.9033 1.89543Z" />
+                      <path 
+                        d="M16.8305 2.96814C17.1642 3.30188 17.4146 3.68329 17.5815 4.11237C17.7484 4.52955 17.8318 4.95863 17.8318 5.39964C17.8318 5.84064 17.7484 6.27569 17.5815 6.70478C17.4146 7.12195 17.1642 7.4974 16.8305 7.83114L10.6267 14.035L4.4228 7.83114C4.08906 7.4974 3.83875 7.12195 3.67189 6.70478C3.50503 6.27569 3.42159 5.84064 3.42159 5.39964C3.42159 4.95863 3.50503 4.52955 3.67189 4.11237C3.83875 3.68329 4.08906 3.30188 4.4228 2.96814C4.75653 2.63442 5.13198 2.38411 5.54915 2.21725C5.97823 2.05038 6.41327 1.96695 6.85428 1.96695C7.29529 1.96695 7.72438 2.05038 8.14155 2.21725C8.55871 2.38411 8.94013 2.63442 9.28578 2.96814L10.0903 3.77269C10.2333 3.92764 10.4121 4.0051 10.6267 4.0051C10.8412 4.0051 11.02 3.92764 11.163 3.77269L11.9676 2.96814C12.3132 2.63442 12.6946 2.38411 13.1118 2.21725C13.529 2.05038 13.9581 1.96695 14.3991 1.96695C14.8401 1.96695 15.2691 2.05038 15.6863 2.21725C16.1154 2.38411 16.4968 2.63442 16.8305 2.96814ZM17.9033 1.89543C17.4265 1.40674 16.8782 1.04322 16.2584 0.804837C15.6506 0.566455 15.0307 0.447266 14.3991 0.447266C13.7673 0.447266 13.1475 0.566455 12.5397 0.804837C11.9318 1.04322 11.3835 1.40674 10.8949 1.89543L10.6267 2.16361L10.3585 1.89543C9.8698 1.40674 9.32153 1.04322 8.71366 0.804837C8.10579 0.566455 7.486 0.447266 6.85428 0.447266C6.22257 0.447266 5.59683 0.566455 4.97703 0.804837C4.36915 1.04322 3.82684 1.40674 3.35008 1.89543C2.8614 2.3722 2.49191 2.92048 2.24161 3.54026C2.00322 4.14814 1.88403 4.76793 1.88403 5.39964C1.88403 6.03135 2.00322 6.6571 2.24161 7.2769C2.49191 7.88476 2.8614 8.42708 3.35008 8.90385L10.0903 15.6441C10.2333 15.7991 10.4121 15.8765 10.6267 15.8765C10.8412 15.8765 11.02 15.7991 11.163 15.6441L17.9033 8.90385C18.392 8.42708 18.7554 7.88476 18.9938 7.2769C19.2441 6.6571 19.3692 6.03135 19.3692 5.39964C19.3692 4.76793 19.2441 4.14814 18.9938 3.54026C18.7554 2.93239 18.392 2.38411 17.9033 1.89543Z" 
+                        fill={isInWishlist ? "currentColor" : "none"}
+                        stroke={isInWishlist ? "currentColor" : "#111111"}
+                        strokeWidth={isInWishlist ? "0" : "0.5"}
+                      />
                     </svg>
                   )}
                 </button>
@@ -330,7 +437,52 @@ const ProductCard = ({ imgUrl, name, price, id, size, product }) => {
           {name}
         </p>
       </Link>
-      <p className="font-light text-sm">₹{price.toLocaleString('en-IN')}</p>
+      <div className="flex items-center gap-2">
+        {(() => {
+          // Extract regular and sale prices from product
+          const regularPrice = product?.sizes?.[0]?.regularPrice || product?.regularPrice || price;
+          const salePrice = product?.sizes?.[0]?.salePrice || product?.salePrice || price;
+          const hasDiscount = regularPrice > salePrice;
+
+          return (
+            <>
+              {hasDiscount && (
+                <span className="text-sm text-gray-900 line-through">
+                  ₹{regularPrice.toLocaleString('en-IN')}
+                </span>
+              )}
+              <span className={`text-sm font-semibold ${hasDiscount ? 'text-white bg-[#DC2626] px-2 py-0.5 rounded-sm' : 'text-gray-900'}`}>
+                ₹{salePrice.toLocaleString('en-IN')}
+              </span>
+            </>
+          );
+        })()}
+      </div>
+      
+      {/* Add to Wishlist Modal */}
+      <AddToWishlistModal
+        isOpen={showWishlistModal}
+        isLoading={isAddingToWishlist && !wishlistModalSuccess}
+        isSuccess={wishlistModalSuccess}
+        productName={name}
+        productImage={imgUrl && imgUrl[0]}
+        onClose={() => {
+          setShowWishlistModal(false);
+          setWishlistModalSuccess(false);
+        }}
+      />
+      
+      {/* Add to Bag Modal */}
+      <AddToBagModal
+        isOpen={showBagModal}
+        isLoading={isAddingToCart && !bagModalSuccess}
+        isSuccess={bagModalSuccess}
+        productName={name}
+        onClose={() => {
+          setShowBagModal(false);
+          setBagModalSuccess(false);
+        }}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router";
+import Checkbox from "../../components/ui/Checkbox";
 import { userService } from "../../services/userService";
 import { getUserData, setUserData } from "../../utils/auth";
 
@@ -76,48 +77,47 @@ const AcceptTermsAndConditions = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex justify-center items-center py-16">
-      <div className="w-2/6 rounded-xl bg-white shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)] p-6">
-        <div className="flex flex-col justify-center mt-5 mx-5 gap-3">
-          <h2 className="text-2xl font-bold text-center mb-4">Welcome!</h2>
-          <p className="text-center text-gray-600 mb-4">
+    <div className="w-full min-h-screen flex justify-center items-center py-8 sm:py-12 md:py-16 px-4">
+      <div className="w-full sm:w-4/5 md:w-3/5 lg:w-2/5 xl:w-2/6 rounded-xl bg-white shadow-[-10px_-10px_30px_4px_rgba(0,0,0,0.1),_10px_10px_30px_4px_rgba(45,78,255,0.15)] p-4 sm:p-6">
+        <div className="flex flex-col justify-center mt-3 sm:mt-5 mx-3 sm:mx-5 gap-2 sm:gap-3">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-center mb-2 sm:mb-4">Welcome!</h2>
+          <p className="text-center text-gray-600 mb-2 sm:mb-4 text-xs sm:text-sm">
             Before you continue, please accept our terms and conditions
           </p>
          
           <div className="flex items-start justify-center gap-2 text-gray-500">
-            <input
-              className="text-black border-gray-500 mt-1 cursor-pointer"
-              type="checkbox"
-              id="acceptTerms"
-              name="acceptTerms"
+            <Checkbox
               checked={accepted}
               onChange={(e) => {
                 setAccepted(e.target.checked);
                 setError(null);
               }}
+              id="acceptTerms"
+              name="acceptTerms"
+              className="mt-1"
             />
-            <label htmlFor="acceptTerms" className="text-sm text-black cursor-pointer">
+            <label htmlFor="acceptTerms" className="text-xs sm:text-sm text-black cursor-pointer">
               I have read and accepted the privacy policies and understand the purchase condition.
             </label>
           </div>
 
           {error && (
-            <div className="text-red-500 text-sm text-center mt-2">
+            <div className="text-red-500 text-xs sm:text-sm text-center mt-2">
               {error}
             </div>
           )}
 
-          <div className="flex justify-center items-center gap-4">
+          <div className="flex flex-col sm:flex-row justify-center items-center gap-3 sm:gap-4">
             <button 
               onClick={handleReadTerms}
-              className="px-12 py-2 mt-3 font-semibold text-center rounded-3xl shadow-md text-white bg-black hover:bg-gray-800 transition-colors"
+              className="w-full sm:w-auto px-8 sm:px-12 py-2 mt-2 sm:mt-3 font-semibold text-center text-sm sm:text-base rounded-3xl shadow-md text-white bg-black hover:bg-gray-800 transition-colors"
             >
               Read
             </button>
             <button 
               onClick={handleAcceptTerms}
               disabled={loading}
-              className={`px-12 py-2 mt-3 font-semibold text-center rounded-3xl shadow-md border border-black transition-colors ${
+              className={`w-full sm:w-auto px-8 sm:px-12 py-2 mt-2 sm:mt-3 font-semibold text-center text-sm sm:text-base rounded-3xl shadow-md border border-black transition-colors ${
                 loading 
                   ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
                   : 'text-black bg-white hover:bg-gray-50'

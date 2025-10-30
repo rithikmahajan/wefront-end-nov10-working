@@ -16,8 +16,11 @@ const getApiUrl = () => {
 
 const API_URL = getApiUrl();
 
-console.log('🌐 Environment:', import.meta.env.MODE);
-console.log('🔗 Connecting to API:', API_URL);
+// Only log in development mode
+if (import.meta.env.DEV) {
+  console.log('🌐 Environment:', import.meta.env.MODE);
+  console.log('🔗 Connecting to API:', API_URL);
+}
 
 // Create axios instance with default configuration
 const api = axios.create({
@@ -26,7 +29,39 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
-  withCredentials: false, // Set to true if backend requires cookies
+  withCredentials: true, // ✅ FIXED: Enable credentials for CORS (cookies, auth headers)
+  
+  // Transform response to handle non-JSON responses
+  transformResponse: [
+    function (data) {
+      // If data is already an object, return it
+      if (typeof data === 'object' && data !== null) {
+        return data;
+      }
+      
+      // If data is a string, try to parse it as JSON
+      if (typeof data === 'string') {
+        try {
+          return JSON.parse(data);
+        } catch (error) {
+          // If parsing fails, check if it looks like a token or plain text response
+          console.warn('⚠️ Received non-JSON response:', data.substring(0, 100));
+          console.warn('⚠️ Parse error:', error.message);
+          
+          // If it looks like a JWT token (contains dots), wrap it
+          if (data.includes('.') && data.split('.').length === 3) {
+            return { token: data };
+          }
+          
+          // Otherwise, return as plain text message
+          return { message: data };
+        }
+      }
+      
+      // Return data as-is for other types
+      return data;
+    }
+  ]
 });
 
 // Request interceptor - Add auth token to all requests

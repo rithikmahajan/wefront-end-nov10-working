@@ -3,12 +3,13 @@ import { Link } from "react-router";
 
 function PageNotFound() {
   return (
-    <div>
-      <div className=" w-full mt-8 flex justify-center items-center">
+    <div className="min-h-screen px-4 py-8">
+      <div className="w-full mt-4 sm:mt-8 flex justify-center items-center">
         <svg
           xmlnsXlink="http://www.w3.org/1999/xlink"
-          width="440"
-          height="256"
+          width="300"
+          height="175"
+          className="sm:w-[440px] sm:h-[256px]"
           viewBox="0 0 440 256"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
@@ -296,15 +297,15 @@ function PageNotFound() {
           ></path>
         </svg>
       </div>
-      <div className=" w-full text-center">
-        <h3 className=" text-lg font-light ">OOPS...THAT LINK IS BROKEN.</h3>
-        <p className=" text-xs text-gray-600 py-2">
+      <div className="w-full text-center px-4">
+        <h3 className="text-base sm:text-lg font-light">OOPS...THAT LINK IS BROKEN.</h3>
+        <p className="text-xs sm:text-sm text-gray-600 py-2 max-w-md mx-auto">
           Sorry for the inconvenience. Go to our homepage or check out our
           latest collections.
         </p>
 
         <Link to="/">
-          <button className="px-10 py-3 mt-10 text-xs border-black border-[1px]  rounded-3xl text-white bg-black">
+          <button className="px-8 sm:px-10 py-2.5 sm:py-3 mt-6 sm:mt-10 text-xs sm:text-sm border-black border-[1px] rounded-3xl text-white bg-black hover:bg-gray-800 transition-colors">
             BACK TO HOMEPAGE
           </button>
         </Link>
